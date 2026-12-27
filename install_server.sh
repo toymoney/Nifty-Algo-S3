@@ -21,6 +21,8 @@ fi
 [ -d "$APP/venv" ] || python3 -m venv "$APP/venv"
 "$APP/venv/bin/pip" -q install --upgrade requests tzdata pyotp 'kotakneoapi>=3.0.13,<3.1'
 
+if [ "${1:-}" = --prepare ]; then echo "PREPARED. Now run: sudo bash install_server.sh"; exit 0; fi
+
 if [ ! -f "$CONF" ]; then
   echo; echo "Enter your details. Hidden ones do not show while you paste. They stay only on this server."
   ask()  { read -rp  "$1: " V; printf "%s='%s'\n" "$2" "$V" >> "$TMP"; }
@@ -69,6 +71,7 @@ NEO_LOG_FILE_ENABLED='false'
 NEO_LOG_LEVEL='NOLOG'
 C
   mv "$TMP" "$CONF"; chown root:root "$CONF"; chmod 600 "$CONF"
+  printf '\033[H\033[2J\033[3J'; echo "Details saved on this server only. Screen cleared."
 fi
 chown -R niftybot:niftybot "$DATA"; chmod 700 "$DATA" "$DATA/secrets"
 
