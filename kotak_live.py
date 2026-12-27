@@ -235,8 +235,8 @@ class KotakLive:
         one = limit*lot*1.005+2*self.brokerage*1.18    # one lot with room for charges
         free = self.free()
         account = self.k.funds()                       # never plan beyond what Kotak really shows
-        if account > 0:
-            free = min(free, account)
+        if account > 0 or self.armed:                  # live with an empty account: no order at all
+            free = max(0, min(free, account))
         budget = free if burst else min(free, self.equity()*self.single)
         return int(budget//one) or (1 if free >= one else 0)
 
@@ -306,7 +306,7 @@ class KotakLive:
             return self.skip(name, str(exc))
         lots = self.lots_for(limit, c['lot'], count >= self.burst)
         if not lots:
-            return self.skip(name, f'needs about Rs {limit*c["lot"]:.0f} for 1 lot, free fund is Rs {self.free():.0f}')
+            return self.skip(name, f'needs about Rs {limit*c["lot"]:.0f} for 1 lot, free fund is Rs {self.free():.0f}, Kotak shows Rs {self.k.funds():.0f} available')
         top = min(x for x in (c.pop('freeze'), self.freeze) if x > 0)
         per_order = max(1, top//c['lot'])              # exchange limit on one order: split bigger trades
         group = uuid.uuid4().hex[:10]

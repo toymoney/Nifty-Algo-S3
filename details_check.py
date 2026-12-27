@@ -75,7 +75,7 @@ def main():
     for key, pattern in FORMATS.items():
         x = v.get(key, '')
         print(f'{key:21}', 'looks right' if re.fullmatch(pattern, x) else 'CHECK THIS', f'(length {len(x)})')
-    print('Mode                 ', 'LIVE' if v.get('KOTAK_LIVE') == 'YES' else 'dry run')
+    print('Mode                 ', 'LIVE - real orders' if v.get('LIVE_TRADING') == 'YES' else 'dry run')
     try:
         part = v['UPSTOX_ACCESS_TOKEN'].split('.')[1]
         exp = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))['exp']

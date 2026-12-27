@@ -131,6 +131,10 @@ class LiveTests(unittest.TestCase):
         self.now=datetime(2026,12,29,14,31,tzinfo=IST);self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('expiry day',self.texts())
         self.now=datetime(2026,12,29,14,29,tzinfo=IST);r=self.buy();self.assertEqual(r['status'],'OPEN')
         self.now=datetime(2026,12,29,14,45,tzinfo=IST);self.go();self.assertEqual(r['status'],'OPEN')
+    def test_empty_account_sends_no_order(self):
+        for cash in ('0','-25.5'):
+            self.srv.cash=cash;self.live.on_signals(self.sig())
+        self.assertEqual((self.srv.orders,self.live.d['rows']),([],[]));self.assertIn('Kotak shows Rs 0 available',self.texts())
     def lots(self):return [o['qty']//65 for o in self.srv.orders if o['trnsTp']=='B']
     def test_sizes(self):
         self.live.fund=100000;self.live.on_signals(self.sig());self.assertEqual(self.lots(),[7])       # half fund: 50,000 / 6,696
