@@ -2,10 +2,14 @@
 """Checks the saved details and the Upstox data feed. Never prints a value.
 
 On the server:  sudo /opt/nifty-bot/venv/bin/python details_check.py
+Add --fix-token if the Upstox token was pasted more than once: it keeps one copy,
+and only if Upstox accepts it.
 """
 import datetime as dt
+import os
 import re
 import shlex
+import sys
 
 import requests
 
@@ -31,7 +35,40 @@ def load(path=CONF):
     return out
 
 
+def copies(value):
+    """The distinct tokens inside a value that holds several pasted together."""
+    head = value.split('.', 1)[0] + '.'
+    if not value.startswith('eyJ'):
+        return []
+    return list(dict.fromkeys(head + part for part in value.split(head) if part))
+
+
+def accepted(token):
+    r = requests.get('https://api.upstox.com/v2/option/contract', timeout=25,
+                     params={'instrument_key': 'NSE_INDEX|Nifty 50'},
+                     headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})
+    return r.status_code == 200
+
+
+def fix_token(path=CONF):
+    value = load(path).get('UPSTOX_ACCESS_TOKEN', '')
+    found = copies(value)
+    print('Token pasted', value.count(value.split('.', 1)[0] + '.'), 'times;', len(found), 'different')
+    good = next((t for t in found if re.fullmatch(FORMATS['UPSTOX_ACCESS_TOKEN'], t) and accepted(t)), None)
+    if not good:
+        print('Upstox accepted none of them. Nothing changed.')
+        return
+    lines = [f"UPSTOX_ACCESS_TOKEN='{good}'\n" if x.startswith('UPSTOX_ACCESS_TOKEN=') else x for x in open(path)]
+    tmp = path + '.new'
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as f:
+        f.writelines(lines)
+    os.replace(tmp, path)
+    print('Fixed: one copy kept, accepted by Upstox.')
+
+
 def main():
+    if '--fix-token' in sys.argv:
+        fix_token()
     v = load()
     for key, pattern in FORMATS.items():
         x = v.get(key, '')
