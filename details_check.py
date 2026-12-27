@@ -5,7 +5,9 @@ On the server:  sudo /opt/nifty-bot/venv/bin/python details_check.py
 Add --fix-token if the Upstox token was pasted more than once: it keeps one copy,
 and only if Upstox accepts it.
 """
+import base64
 import datetime as dt
+import json
 import os
 import re
 import shlex
@@ -74,6 +76,20 @@ def main():
         x = v.get(key, '')
         print(f'{key:21}', 'looks right' if re.fullmatch(pattern, x) else 'CHECK THIS', f'(length {len(x)})')
     print('Mode                 ', 'LIVE' if v.get('KOTAK_LIVE') == 'YES' else 'dry run')
+    try:
+        part = v['UPSTOX_ACCESS_TOKEN'].split('.')[1]
+        exp = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))['exp']
+        ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+        print('Upstox token expires ', dt.datetime.fromtimestamp(exp, ist).strftime('%d %b %Y %H:%M IST'))
+    except (KeyError, IndexError, ValueError):
+        print('Upstox token expires  unknown')
+    for name in ('TELEGRAM_CHAT_ID', 'TELEGRAM_CONTROL_ID'):
+        try:  # looks the chat up; sends no message
+            r = requests.get(f"https://api.telegram.org/bot{v.get('TELEGRAM_BOT_TOKEN', '')}/getChat",
+                             params={'chat_id': v.get(name, '')}, timeout=20).json()
+            print(f'{name:21}', 'reachable, ' + r['result']['type'] if r.get('ok') else r.get('description'))
+        except Exception as exc:
+            print(f'{name:21}', 'failed:', type(exc).__name__)
     today = dt.date.today()
     day = lambda n: (today - dt.timedelta(n)).isoformat()
     key = 'NSE_INDEX%7CNifty%2050'
