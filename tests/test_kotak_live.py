@@ -138,15 +138,30 @@ class LiveTests(unittest.TestCase):
     def test_profit_is_set_aside_and_loss_is_not_withdrawn(self):
         r=lambda d,n:dict(day=d,net_rs=n,status='TARGET',qty=65,sold=65,name='x',limit=1)
         self.live.d['rows']=[r('2026-12-23',-500.),r('2026-12-24',900.4),r('2026-12-24',100.),r('2026-12-28',300.)]
-        self.assertEqual(self.live.equity(),13500-500+300)
+        self.assertEqual(self.live.equity(),13500+300)
         self.bot.state['days']['2026-12-28']={}
         self.now=self.now.replace(hour=15,minute=35);self.live.withdrawal();self.assertNotIn('WITHDRAW',self.texts())  # holiday
         self.bot.state['days']['2026-12-28']={'market_seen':True}
         self.now=self.now.replace(hour=15,minute=30);self.live.withdrawal();self.assertNotIn('WITHDRAW',self.texts())
         self.now=self.now.replace(hour=15,minute=31);self.live.withdrawal();self.live.withdrawal()
-        x=self.texts();self.assertEqual(x.count('WITHDRAW PROFIT: Rs 1000'),1);self.assertNotIn('2026-12-23',x);self.assertNotIn('2026-12-28: Rs',x)
+        x=self.texts();self.assertEqual(x.count('WITHDRAW PROFIT: Rs 500'),1);self.assertNotIn('2026-12-23',x);self.assertNotIn('2026-12-28: Rs',x)
         self.now=datetime(2026,12,29,15,40,tzinfo=IST);self.bot.state['days']['2026-12-29']={'market_seen':True}
-        self.live.withdrawal();self.assertIn('WITHDRAW PROFIT: Rs 300',self.texts());self.assertEqual(self.live.equity(),13000)
+        self.live.withdrawal();self.assertIn('WITHDRAW PROFIT: Rs 300',self.texts());self.assertEqual(self.live.equity(),13500)
+    def test_profit_refills_fund_before_withdrawal(self):
+        self.live.fund=100000.;q=lambda d,n:dict(day=d,net_rs=n,status='TARGET')
+        seen=[]
+        for d,n in (('2026-12-21',6000.),('2026-12-22',-4000.),('2026-12-23',2000.),('2026-12-24',5000.)):
+            self.live.d['rows'].append(q(d,n));self.now=datetime.fromisoformat(d).replace(hour=15,minute=40,tzinfo=IST)
+            seen.append(self.live.equity())
+        self.now=datetime(2026,12,28,9,30,tzinfo=IST)
+        self.assertEqual(seen,[106000,96000,98000,103000]);self.assertEqual(self.live.ledger(),(100000,{'2026-12-21':6000,'2026-12-24':3000}))
+    def test_summary_withdrawal_line(self):
+        c=dict(brokerage=0,stt=0,gst=0,exchange=0,sebi=0,stamp=0)
+        def text(n):
+            r=dict(day='2026-12-28',net_rs=n,gross_rs=n,costs=c,status='TARGET',qty=65,sold=65,name='x',fill=1.,signal_ask=1.,exit=1.,group='g')
+            self.live.d['rows']=[dict(day='2026-12-24',net_rs=-4000.,status='STOP'),r];return self.live.summary_text([r],[])
+        self.assertIn('No withdrawal: the fund is Rs 2000 below Rs 13500',text(2000.));self.assertIn('To withdraw: Rs 1000 (above Rs 13500)',text(5000.))
+        self.assertIn('No withdrawal today',text(4000.))
     def lots(self):return [o['qty']//65 for o in self.srv.orders if o['trnsTp']=='B']
     def test_sizes(self):
         self.live.fund=100000;self.live.on_signals(self.sig());self.assertEqual(self.lots(),[7])       # half fund: 50,000 / 6,696

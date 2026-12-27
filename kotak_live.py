@@ -221,11 +221,19 @@ class KotakLive:
 
     # ---------- money ----------
     def equity(self):
-        """Starting fund, less every past losing day, plus or minus today. Past profits are
-        withdrawn by the owner, so the bot never trades with them again."""
-        days = self.by_day()
-        today = days.pop(self.today(), 0)
-        return self.fund+sum(min(0, x) for x in days.values())+today
+        """This morning's fund plus or minus today."""
+        return self.ledger()[0]+self.by_day().get(self.today(), 0)
+
+    def ledger(self):
+        """(this morning's fund, {past day: rupees to withdraw}). Losses lower the fund; profits
+        first refill it to the starting fund, and only what is above that is withdrawn."""
+        fund, out = self.fund, {}
+        for day, net in sorted(self.by_day().items()):
+            if day < self.today():
+                fund += net
+                if fund > self.fund:
+                    out[day], fund = fund-self.fund, self.fund
+        return fund, out
 
     def by_day(self):
         days = {}
@@ -586,7 +594,7 @@ class KotakLive:
                 or not (self.bot.state['days'].get(self.today()) or {}).get('market_seen')):
             return
         told = self.d.setdefault('withdraw_told', [])
-        due = {d: int(x) for d, x in self.by_day().items() if d < self.today() and x >= 1 and d not in told}
+        due = {d: int(x) for d, x in self.ledger()[1].items() if x >= 1 and d not in told}
         if not due:
             return
         self.say(f'WITHDRAW PROFIT: Rs {sum(due.values())}\n'
@@ -611,10 +619,11 @@ class KotakLive:
                   f'Entry slippage (already inside the prices): Rs {slip:+.0f}',
                   f'Net today: Rs {net:+.0f}',
                   f'\nFund: started Rs {self.fund:.0f}, this morning Rs {self.equity()-net:.0f}, now Rs {self.equity():.0f}']
-        if net >= 1:
-            lines.append(f'To withdraw: Rs {int(net)}. Kotak releases it the next trading day; I will remind you at 3:31 pm.')
+        extra = self.equity()-self.fund
+        if extra >= 1:
+            lines.append(f'To withdraw: Rs {int(extra)} (above Rs {self.fund:.0f}). Kotak releases it the next trading day; I will remind you at 3:31 pm.')
         elif done:
-            lines.append('No profit today, so no withdrawal.')
+            lines.append(f'No withdrawal: the fund is Rs {max(0, -extra):.0f} below Rs {self.fund:.0f}.' if extra < 0 else 'No withdrawal today.')
         left = [r['name'] for r in rows if r['status'] in ('ENTERING', 'OPEN', 'CHECK', 'CLOSED_ELSEWHERE')]
         if left:
             lines.append('NOT COUNTED, check the Kotak Neo app: '+', '.join(left))
