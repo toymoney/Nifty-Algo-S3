@@ -1,0 +1,61 @@
+name: S3 paper (SENSEX, BANKNIFTY, stocks)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'test = check data and Telegram; run = start now'
+        type: choice
+        options: [test, run]
+        default: test
+  schedule:
+    - cron: '40 2 * * 1-5'    # 08:10 IST, waits for the open, ends 12:10
+    - cron: '20 6 * * 1-5'    # 11:50 IST, queued until the first job ends, then runs to the close
+permissions:
+  contents: write
+concurrency:
+  group: s3-markets
+  cancel-in-progress: false
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      STATE_DIR: ${{ github.workspace }}/.markets
+      GIT_STATE: 'true'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PAPER_ALERTS: ${{ vars.PAPER_ALERTS || 'false' }}
+      PAPER_BROKERAGE: ${{ vars.PAPER_BROKERAGE || '20' }}
+      PAPER_SLIPPAGE_PCT: ${{ vars.PAPER_SLIPPAGE_PCT || '0.5' }}
+      UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q requests tzdata
+      - run: python -m unittest discover -s tests
+      - name: Prepare saved state
+        run: |
+          set -euo pipefail
+          git config user.name 'nifty-research-bot'
+          git config user.email 'nifty-research-bot@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin markets-state >/dev/null; then
+            git fetch -q origin markets-state
+            git worktree add -B markets-state .markets origin/markets-state
+          else
+            git worktree add --detach .markets HEAD
+            git -C .markets checkout --orphan markets-state
+            git -C .markets rm -rfq .
+          fi
+      - name: Run
+        run: |
+          if [ "${{ inputs.mode }}" = "test" ]; then
+            python -u s3_markets.py --test
+          else
+            H=$(TZ=Asia/Kolkata date +%H%M)
+            if [ "$H" -ge 1540 ]; then echo "Market is closed"; exit 0; fi
+            # The first job stops at 12:10 so neither reaches GitHub's 6-hour limit.
+            if [ "$H" -lt 1150 ]; then python -u s3_markets.py --until 12:10; else python -u s3_markets.py --until 15:40; fi
+          fi

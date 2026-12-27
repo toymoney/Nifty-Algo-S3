@@ -1,0 +1,227 @@
+"""Runs the real Kotak SDK against a simulated Kotak server. Skipped where the SDK is not installed."""
+import json
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from unittest.mock import patch
+from urllib.parse import parse_qs
+
+try:
+    import httpx
+    from neo_api_client import NeoAPI
+except ImportError:
+    raise unittest.SkipTest('kotakneoapi not installed')
+
+import kotak_live
+from kotak_live import Kotak, KotakLive, NSE_EPOCH, tick
+from nifty_options_bot import Bot, IST, stamp
+
+SYM='NIFTY26DEC25000CE'
+CSV_HEAD='pSymbol,pTrdSymbol,pExchSeg,pSymbolName,pOptionType,dStrikePrice;,pExpiryDate,lExpiryDate,lLotSize\n'
+
+class Server:
+    """Minimal Kotak back end with an order book, positions and a market price."""
+    def __init__(self):
+        self.orders=[];self.bid=100.;self.ask=100.5;self.n=0;self.refuse=None;self.lost=0;self.dead=False
+        self.reject_sl=False;self.liquid=True;self.pos={};self.cash='500000';self.drop_after_accept=False
+        e=int(datetime(2026,12,29,14,30,tzinfo=IST).timestamp())-NSE_EPOCH
+        old=int(datetime(2027,1,5,14,30,tzinfo=IST).timestamp())-NSE_EPOCH
+        row=lambda tok,sym,name,side,x:f'{tok},{sym},nse_fo,{name},{side},2500000,{x},{x},65\n'
+        self.csv=CSV_HEAD+row(1,SYM,'NIFTY','CE',e)+row(2,'NIFTY26DEC25000PE','NIFTY','PE',e)+row(3,'NIFTY27105','NIFTY','CE',old)+row(4,'BANKNIFTY26DEC25000CE','BANKNIFTY','CE',e)
+    @property
+    def net(self):return sum(self.pos.values())
+    @net.setter
+    def net(self,v):self.pos={SYM:v}
+    def match(self):
+        for o in self.orders:
+            if o['ordSt'] in('complete','rejected','cancelled'):continue
+            if o['ordSt']=='trigger pending':
+                if self.bid<=float(o['trgPrc']):o['ordSt']='open'
+                else:continue
+            px=self.ask if o['trnsTp']=='B' else self.bid
+            ok=self.liquid and (float(o['prc'])>=px if o['trnsTp']=='B' else float(o['prc'])<=px)
+            if ok:
+                o.update(ordSt='complete',fldQty=o['qty'],avgPrc=str(px));self.pos[o['trdSym']]=self.pos.get(o['trdSym'],0)+o['qty']*(1 if o['trnsTp']=='B' else -1)
+            elif o['vldt']=='IOC':o['ordSt']='cancelled'
+    def __call__(self,q):
+        u=str(q.url);J=lambda d,c=200:httpx.Response(c,json=d)
+        body={k:v[0] for k,v in parse_qs(q.content.decode()).items()} if q.content else {}
+        if 'jData' in body:body=json.loads(body['jData'])
+        if 'tradeApiLogin' in u:
+            ok=json.loads(q.content)['totp']=='123456'
+            return J({'data':{'token':'view','sid':'s','ucc':'U'}}) if ok else J({'error':[{'code':'x','message':'Invalid TOTP'}]},401)
+        if 'tradeApiValidate' in u:return J({'data':{'token':'trade','sid':'s2','rid':'r','baseUrl':'https://k.test','dataCenter':''}})
+        if 'file-paths' in u:return J({'data':{'filesPaths':['https://csv.test/nse_fo.csv']}})
+        if self.dead:return J({'stat':'Not_Ok','errMsg':'Invalid session','stCode':100022},403)
+        if 'order' in u and ('place' in u or 'rule/ms' in u):
+            if self.refuse:return J({'stat':'Not_Ok','emsg':self.refuse,'stCode':1004})
+            if self.lost:self.lost-=1;raise httpx.ReadTimeout('x')
+            self.n+=1
+            o=dict(nOrdNo=str(self.n),GuiOrdId=body['ig'],trdSym=body['ts'],qty=int(body['qt']),prc=body['pr'],trgPrc=body['tp'],
+                   trnsTp=body['tt'],vldt=body['rt'],prcTp=body['pt'],prod=body['pc'],fldQty=0,avgPrc='0.00',rejRsn='--',ordSt='trigger pending' if body['pt']=='SL' else 'open')
+            if body['pt']=='SL' and self.reject_sl:o.update(ordSt='rejected',rejRsn='RMS')
+            self.orders.append(o);self.match()
+            if min(self.pos.values(),default=0)<0:raise AssertionError('NAKED SHORT')
+            if self.drop_after_accept:self.drop_after_accept=False;raise httpx.ReadTimeout('x')
+            return J({'nOrdNo':o['nOrdNo'],'stat':'Ok','stCode':200})
+        if 'cancel' in u:
+            o=next(o for o in self.orders if o['nOrdNo']==body['on'])
+            if o['ordSt']=='complete':return J({'stCode':1021,'errMsg':'order is completed'})
+            o['ordSt']='cancelled';return J({'nOrdNo':o['nOrdNo'],'stat':'Ok','stCode':200})
+        if 'positions' in u:
+            return J({'stat':'ok','stCode':200,'data':[dict(trdSym=k,prod='NRML',flBuyQty=str(v),flSellQty='0',cfBuyQty='0',cfSellQty='0') for k,v in self.pos.items()]}) if self.net else J({'stat':'Not_Ok','errMsg':'No Data','stCode':5203})
+        if 'orders' in u:
+            self.match();return J({'stat':'Ok','stCode':200,'data':self.orders}) if self.orders else J({'stat':'Not_Ok','errMsg':'No Data','stCode':5203})
+        if 'limits' in u:return J({'stat':'Ok','stCode':200,'Net':self.cash})
+        raise AssertionError('unexpected '+u)
+
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.now=datetime(2026,12,28,10,0,tzinfo=IST);self.mono=0.
+        p=patch.dict(os.environ,{'LIVE_TRADING':'YES','KOTAK_CONSUMER_KEY':'k','KOTAK_MOBILE':'+91','KOTAK_UCC':'U','KOTAK_MPIN':'1',
+            'NEO_SCRIP_CACHE_DIR':self.tmp.name+'/c','NEO_LOG_FILE_ENABLED':'false','TELEGRAM_BOT_TOKEN':'t','TELEGRAM_CHAT_ID':'7','KOTAK_TOTP_SECRET':'','KOTAK_FUND':'13500'})
+        p.start();self.addCleanup(p.stop)
+        p=patch.object(kotak_live.time,'monotonic',lambda:self.mono);p.start();self.addCleanup(p.stop)
+        self.srv=Server()
+        p=patch('neo_api_client.services.scrip_search.httpx.get',lambda *a,**k:httpx.Response(200,text=self.srv.csv,request=httpx.Request('GET','http://x')));p.start();self.addCleanup(p.stop)
+        self.live=self.make()
+        self.assertEqual(self.live.k.login('123456'),'')
+    def make(self):
+        self.bot=Bot(None,self.tmp.name+'/s');self.addCleanup(self.bot.executor.shutdown,False)
+        self.bot.algo.quote=lambda key:{'bid':self.srv.bid,'ask':self.srv.ask,'age':1}
+        c=NeoAPI(consumer_key='k',transport=httpx.MockTransport(self.srv))
+        def sleep(s):self.mono+=s
+        return KotakLive(self.bot,Kotak(self.tmp.name+'/sess.json',c),lambda:self.now,sleep)
+    def sig(self,**k):
+        return [dict(id='a',day='2026-12-28',key='U1',strike=25000.,side=k.get('side','CE'),expiry='2026-12-29',entered=stamp(self.now),target=k.get('target',120.),
+            direction=k.get('direction','UP'),features_snapshot={'spot':25010,'market':{'ask_price':k.get('ask',100.5)}})]
+    def buy(self):self.live.on_signals(self.sig());return self.live.d['rows'][-1]
+    def price(self,b):self.srv.bid,self.srv.ask=b,b+.5
+    def texts(self):return ' | '.join(x['text'] for x in self.bot.state['outbox'])
+    def go(self,n=6):
+        for _ in range(n):self.live.manage()
+
+    def test_entry_places_stop_at_broker(self):
+        r=self.buy();self.assertEqual((r['status'],r['qty'],r['fill'],r['stop']),('OPEN',65,100.5,90.45))
+        b,s=self.srv.orders;self.assertEqual((b['vldt'],b['prc'],b['prod'],b['trdSym']),('IOC','102.50','NRML',SYM))
+        self.assertEqual((s['prcTp'],s['trgPrc'],s['trnsTp'],s['ordSt']),('SL','90.45','S','trigger pending'))
+    def test_target_cancels_stop_then_sells_once(self):
+        r=self.buy();self.price(121);self.go()
+        self.assertEqual((r['status'],r['exit'],self.srv.net),('TARGET',121,0));self.assertEqual(self.srv.orders[1]['ordSt'],'cancelled')
+        self.assertEqual(len(self.srv.orders),3);self.assertGreater(r['net_rs'],1300)
+    def test_broker_stop_fill_is_recorded(self):
+        r=self.buy();self.price(89);self.go()
+        self.assertEqual((r['status'],r['exit'],self.srv.net,len(self.srv.orders)),('STOP',89,0,2));self.assertLess(r['net_rs'],0)
+    def test_gap_through_stop_limit_is_chased(self):
+        r=self.buy();self.price(70);self.go()
+        self.assertEqual((r['status'],self.srv.net,r['exit']),('STOP',0,70))
+    def test_stop_order_rejected_bot_watches(self):
+        self.srv.reject_sl=True;r=self.buy();self.price(95);self.go(2);self.assertEqual(r['status'],'OPEN');self.assertIn('watching the stop itself',self.texts())
+        self.price(88);self.go();self.assertEqual((r['status'],self.srv.net),('STOP',0))
+    def test_stop_and_target_race_never_goes_short(self):
+        r=self.buy();r['exiting']='TARGET';self.price(89);self.srv.match();self.go()
+        self.assertEqual((r['status'],self.srv.net),('STOP',0))
+    def test_square_off(self):
+        r=self.buy();self.now=self.now.replace(hour=15,minute=28,second=59);self.go();self.assertEqual(r['status'],'OPEN')
+        self.now=self.now.replace(hour=15,minute=29,second=0);self.go();self.assertEqual((r['status'],self.srv.net),('SQUARE_OFF',0))
+        self.live.on_signals(self.sig());self.assertEqual(len(self.live.d['rows']),1)
+    def test_expiry_day_cutoff(self):
+        self.now=datetime(2026,12,29,14,31,tzinfo=IST);self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('expiry day',self.texts())
+        self.now=datetime(2026,12,29,14,29,tzinfo=IST);r=self.buy();self.assertEqual(r['status'],'OPEN')
+        self.now=datetime(2026,12,29,14,45,tzinfo=IST);self.go();self.assertEqual(r['status'],'OPEN')
+    def lots(self):return [o['qty']//65 for o in self.srv.orders if o['trnsTp']=='B']
+    def test_sizes(self):
+        self.live.fund=100000;self.live.on_signals(self.sig());self.assertEqual(self.lots(),[7])       # half fund: 50,000 / 6,696
+        self.assertEqual(self.live.free(),100000-7*65*100.5)
+        self.live.on_signals(self.sig(side='PE')*4);self.assertEqual(self.lots(),[7,8])                # burst: all the money left
+        n=len(self.srv.orders);self.live.on_signals(self.sig());self.assertEqual(len(self.srv.orders),n);self.assertIn('free fund is',self.texts())
+        self.assertEqual({k:v//65 for k,v in self.srv.pos.items()},{SYM:7,'NIFTY26DEC25000PE':8})
+        self.price(121);self.go();self.assertEqual(self.srv.net,0);self.assertGreater(self.live.equity(),117000)
+    def test_three_together_is_half_fund_nearest_atm(self):
+        self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
+    def test_kotak_balance_caps_size(self):
+        self.live.fund=100000;self.srv.cash='14000';self.live.on_signals(self.sig()*5);self.assertEqual(self.lots(),[2])
+    def test_big_trade_is_split_and_counts_as_one_stop(self):
+        self.live.fund=100000;self.live.freeze=200;self.live.on_signals(self.sig()*5);self.assertEqual(self.lots(),[3,3,3,3,2]);self.assertEqual(self.srv.net,14*65)
+        self.price(89);self.go();self.assertEqual(self.srv.net,0);self.assertEqual(self.live.stops_today(),1);self.assertEqual(len(self.srv.orders),10)
+    def test_split_trade_exits_at_target_without_short(self):
+        self.live.fund=100000;self.live.freeze=200;self.live.on_signals(self.sig()*5);self.price(121);self.go();self.assertEqual(self.srv.net,0);self.assertTrue(all(r['status']=='TARGET' for r in self.live.d['rows']))
+    def test_three_stops_end_the_day(self):
+        self.live.fund=200000
+        for i in range(3):
+            self.price(100);self.live.on_signals(self.sig());self.price(89);self.go()
+        self.price(100);n=len(self.srv.orders);self.live.on_signals(self.sig());self.assertEqual(len(self.srv.orders),n);self.assertIn('3 stop-losses hit today',self.texts())
+        self.now+=timedelta(days=1);self.live.on_signals([dict(self.sig()[0],day='2026-12-29')]);self.assertGreater(len(self.srv.orders),n)
+    def test_summary_once_with_fund(self):
+        self.live.brokerage=20;self.buy();self.price(121);self.go();self.live.summary();self.assertNotIn('SUMMARY',self.texts())
+        self.now=self.now.replace(hour=15,minute=31);self.live.summary();self.live.summary();x=self.texts();self.assertEqual(x.count('LIVE SUMMARY'),1)
+        r=self.live.d['rows'][0];self.assertAlmostEqual(r['net_rs'],r['gross_rs']-sum(r['costs'].values()),1);self.assertEqual(r['costs']['brokerage'],40)
+        self.assertIn(f'now Rs {13500+r["net_rs"]:.0f}',x)
+    def test_unfilled_ioc_leaves_nothing(self):
+        self.srv.liquid=False;r=self.buy();self.assertEqual(r['status'],'NOT_FILLED');self.assertEqual(len(self.srv.orders),1)
+    def test_refused_order(self):
+        self.srv.refuse='Insufficient balance.';r=self.buy();self.assertEqual(r['status'],'NOT_FILLED');self.assertIn('Insufficient balance',self.texts());self.assertFalse(self.live.d['halted'])
+    def test_timeout_but_order_filled_is_found_by_tag(self):
+        self.srv.drop_after_accept=True;r=self.buy();self.assertEqual((r['status'],self.srv.net),('OPEN',65));self.assertEqual(len(self.srv.orders),2)
+    def test_timeout_and_never_arrived_halts_then_clears(self):
+        self.srv.lost=1;r=self.buy();self.assertEqual(r['status'],'ENTERING');self.assertTrue(self.live.d['halted']);self.assertEqual(self.srv.orders,[])
+        self.now+=timedelta(minutes=3);self.go(1);self.assertEqual(r['status'],'NOT_FILLED')
+    def test_sell_timeout_not_sold_twice(self):
+        r=self.buy();self.price(121);real=self.live.k.send
+        def send(*a,**k):self.srv.drop_after_accept=True;return real(*a,**k)
+        self.live.k.send=send;self.go(1);self.live.k.send=real;self.go()
+        self.assertEqual((r['status'],self.srv.net,len(self.srv.orders)),('TARGET',0,3))
+    def test_illiquid_exit_keeps_trying(self):
+        r=self.buy();self.price(121);self.srv.liquid=False;self.go(2);self.assertEqual(r['status'],'OPEN');self.srv.liquid=True;self.go();self.assertEqual((r['status'],self.srv.net),('TARGET',0))
+    def test_manual_close_in_app(self):
+        r=self.buy();self.srv.net=0;self.price(121);self.go();self.assertEqual(r['status'],'CLOSED_ELSEWHERE');self.assertNotIn('net_rs',r);self.assertEqual(self.srv.net,0)
+    def test_restart_keeps_position_and_session(self):
+        self.buy();self.live=self.make();self.assertTrue(self.live.k.ready);self.price(121);self.go();self.assertEqual(self.live.d['rows'][0]['status'],'TARGET')
+    def test_expired_session_blocks_entry(self):
+        self.srv.dead=True;self.live.on_signals(self.sig());self.assertEqual(self.live.d['rows'],[]);self.assertFalse(self.live.k.ready)
+    def test_expired_session_with_open_trade(self):
+        r=self.buy();self.srv.dead=True;self.go(5);self.assertFalse(self.live.k.ready);self.assertIn('not answering',self.texts());self.srv.dead=False
+        self.live.command('123456');self.price(121);self.go();self.assertEqual(r['status'],'TARGET')
+    def test_dry_run_sends_nothing(self):
+        self.live.armed=False;r=self.buy();self.assertEqual((r['status'],self.srv.orders),('DRY',[]))
+    def test_bad_signals_not_bought(self):
+        for k in(dict(ask=90.),dict(target=105.),dict(direction='DOWN')):self.live.on_signals(self.sig(**k));self.assertEqual(self.srv.orders,[])
+    def test_wrong_expiry_or_index_never_chosen(self):
+        self.assertEqual(self.live.k.contract('2026-12-29',25000,'CE')['symbol'],SYM)
+        self.assertEqual(self.live.k.contract('2027-01-05',25000,'CE')['symbol'],'NIFTY27105')
+        with self.assertRaises(kotak_live.Unknown):self.live.k.contract('2026-12-22',25000,'CE')
+    def test_stop_command(self):
+        r=self.buy();self.live.command('STOP');self.go();self.assertEqual((r['status'],self.srv.net),('MANUAL_STOP',0))
+        self.live.on_signals(self.sig());self.assertEqual(len(self.live.d['rows']),1);self.live.command('START');self.assertFalse(self.live.d['halted'])
+    def test_only_owner_private_chat_can_command(self):
+        def msg(i,frm,chat,t='STOP'):return dict(update_id=i,message=dict(message_id=i,date=self.now.timestamp(),text=t,**{'from':{'id':frm},'chat':{'id':chat}}))
+        class R:
+            def json(s):return {'ok':True,'result':u}
+        with patch.object(kotak_live.requests,'get',return_value=R()):
+            u=[msg(1,9,9),msg(2,9,7),msg(3,7,-5)];self.live.commands();self.assertFalse(self.live.d['halted'])
+            u=[msg(4,7,7)];self.live.commands();self.assertTrue(self.live.d['halted'])
+    def test_login_lockout_and_no_secret_in_state(self):
+        self.live.k.forget()
+        for _ in range(5):self.live.command('000000')
+        self.assertEqual(self.texts().count('login failed'),3)
+        self.live.tries=0;self.live.command('123456');self.assertTrue(self.live.k.ready)
+        self.assertNotIn('trade',json.dumps(self.bot.state['kotak_live']));self.assertEqual(os.stat(self.tmp.name+'/sess.json').st_mode&0o777,0o600)
+    def test_leftover_from_yesterday(self):
+        r=self.buy();self.now+=timedelta(days=1);self.go();self.assertEqual(r['status'],'CHECK');self.assertTrue(self.live.d['halted'])
+    def test_bot_tick_sends_s3_signal_to_kotak_and_loop_exits_it(self):
+        b=self.bot;b.live=self.live;day={'date':'2026-12-28','diagnostics':{},'expiry':'2026-12-29'}
+        class A:
+            chain=lambda s,e:[{'key':'x','spot':25000}]
+        b.api=A();z=self.sig()[0];z.update(strategy='S3',shadow=False,status='OPEN')
+        self.now=self.now.replace(microsecond=0)
+        with patch.object(b,'prepare',return_value=day),patch.object(b,'fresh',return_value=True),patch.object(b,'monitor'),patch.object(b,'opening_strategy'),\
+             patch.object(b,'valuation_strategy',side_effect=lambda *a:b.state['trades'].append(z)),patch.object(b,'flush'),patch.object(b,'learning_strategy'),patch.object(b,'s4_strategy'),\
+             patch.object(b.algo,'on_signals') as paper,patch.object(self.live,'commands'),patch.object(b.algo,'sleep',side_effect=lambda s:setattr(self,'mono',self.mono+s)):
+            b.tick(self.now);paper.assert_not_called();self.assertEqual(self.srv.net,65)
+            self.price(121);b.algo.wait(30)
+        self.assertEqual((self.live.d['rows'][0]['status'],self.srv.net),('TARGET',0))
+    def test_tick(self):self.assertEqual((tick(102.51),tick(90.45),tick(.07,True)),(102.5,90.45,.1))
+
+if __name__=='__main__':unittest.main()
