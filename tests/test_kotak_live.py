@@ -135,6 +135,18 @@ class LiveTests(unittest.TestCase):
         for cash in ('0','-25.5'):
             self.srv.cash=cash;self.live.on_signals(self.sig())
         self.assertEqual((self.srv.orders,self.live.d['rows']),([],[]));self.assertIn('Kotak shows Rs 0 available',self.texts())
+    def test_profit_is_set_aside_and_loss_is_not_withdrawn(self):
+        r=lambda d,n:dict(day=d,net_rs=n,status='TARGET',qty=65,sold=65,name='x',limit=1)
+        self.live.d['rows']=[r('2026-12-23',-500.),r('2026-12-24',900.4),r('2026-12-24',100.),r('2026-12-28',300.)]
+        self.assertEqual(self.live.equity(),13500-500+300)
+        self.bot.state['days']['2026-12-28']={}
+        self.now=self.now.replace(hour=15,minute=35);self.live.withdrawal();self.assertNotIn('WITHDRAW',self.texts())  # holiday
+        self.bot.state['days']['2026-12-28']={'market_seen':True}
+        self.now=self.now.replace(hour=15,minute=30);self.live.withdrawal();self.assertNotIn('WITHDRAW',self.texts())
+        self.now=self.now.replace(hour=15,minute=31);self.live.withdrawal();self.live.withdrawal()
+        x=self.texts();self.assertEqual(x.count('WITHDRAW PROFIT: Rs 1000'),1);self.assertNotIn('2026-12-23',x);self.assertNotIn('2026-12-28: Rs',x)
+        self.now=datetime(2026,12,29,15,40,tzinfo=IST);self.bot.state['days']['2026-12-29']={'market_seen':True}
+        self.live.withdrawal();self.assertIn('WITHDRAW PROFIT: Rs 300',self.texts());self.assertEqual(self.live.equity(),13000)
     def lots(self):return [o['qty']//65 for o in self.srv.orders if o['trnsTp']=='B']
     def test_sizes(self):
         self.live.fund=100000;self.live.on_signals(self.sig());self.assertEqual(self.lots(),[7])       # half fund: 50,000 / 6,696

@@ -221,8 +221,18 @@ class KotakLive:
 
     # ---------- money ----------
     def equity(self):
-        """Starting fund plus or minus every closed trade, after charges."""
-        return self.fund+sum(r.get('net_rs', 0) for r in self.d['rows'])
+        """Starting fund, less every past losing day, plus or minus today. Past profits are
+        withdrawn by the owner, so the bot never trades with them again."""
+        days = self.by_day()
+        today = days.pop(self.today(), 0)
+        return self.fund+sum(min(0, x) for x in days.values())+today
+
+    def by_day(self):
+        days = {}
+        for r in self.d['rows']:
+            if 'net_rs' in r:
+                days[r['day']] = days.get(r['day'], 0)+r['net_rs']
+        return days
 
     def free(self):
         return self.equity()-sum((r.get('fill') or r['limit'])*(r['qty']-r['sold']) for r in self.open_rows())
@@ -568,6 +578,24 @@ class KotakLive:
         self.say(self.summary_text(rows, skipped), 'summary-'+self.today())
         self.bot.save()
 
+    def withdrawal(self):
+        """Kotak has no withdrawal API and F&O profit is paid out from the next trading day,
+        so remind the owner then, after trading and before Kotak's 4 pm cut-off."""
+        t = self.clock()
+        if (t.weekday() > 4 or not dt_time(15, 31) <= t.time() < dt_time(15, 58)
+                or not (self.bot.state['days'].get(self.today()) or {}).get('market_seen')):
+            return
+        told = self.d.setdefault('withdraw_told', [])
+        due = {d: int(x) for d, x in self.by_day().items() if d < self.today() and x >= 1 and d not in told}
+        if not due:
+            return
+        self.say(f'WITHDRAW PROFIT: Rs {sum(due.values())}\n'
+                 + '\n'.join(f'{d}: Rs {x}' for d, x in sorted(due.items()))
+                 + '\nKotak Neo app > Funds > Withdraw, before 4 pm today. If Kotak shows less as withdrawable, take that amount.'
+                   '\nThe bot already leaves this money out of its trading fund.', 'withdraw-'+self.today())
+        told += due
+        self.bot.save()
+
     def summary_text(self, rows, skipped):
         done = [r for r in rows if 'net_rs' in r]
         n = lambda s: len({r.get('group') for r in done if r['status'] == s})
@@ -583,6 +611,10 @@ class KotakLive:
                   f'Entry slippage (already inside the prices): Rs {slip:+.0f}',
                   f'Net today: Rs {net:+.0f}',
                   f'\nFund: started Rs {self.fund:.0f}, this morning Rs {self.equity()-net:.0f}, now Rs {self.equity():.0f}']
+        if net >= 1:
+            lines.append(f'To withdraw: Rs {int(net)}. Kotak releases it the next trading day; I will remind you at 3:31 pm.')
+        elif done:
+            lines.append('No profit today, so no withdrawal.')
         left = [r['name'] for r in rows if r['status'] in ('ENTERING', 'OPEN', 'CHECK', 'CLOSED_ELSEWHERE')]
         if left:
             lines.append('NOT COUNTED, check the Kotak Neo app: '+', '.join(left))
@@ -663,7 +695,7 @@ class KotakLive:
 
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
-        for part in (self.commands, self.ensure_login, self.manage, self.summary):
+        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal):
             try:
                 part()
             except Exception as exc:

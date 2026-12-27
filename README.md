@@ -10,7 +10,7 @@ NIFTY live on Kotak Neo, everything else on paper.
 S3's signal rules are unchanged.
 
 ## NIFTY live rules
-- Fund starts at Rs 1,00,000. Profit and loss after charges are added to it.
+- Fund starts at Rs 1,00,000. Losses are taken off it. Each day's net profit is set aside for you to withdraw: the bot reminds you the next trading day at 3:31 pm (Kotak has no withdrawal API).
 - 1 to 3 alerts together on one side: the option nearest ATM, with half the fund.
 - 4 or more together on one side: the option nearest ATM, with all free money.
 - New alert while a trade is open: taken with leftover money. Skipped if 1 lot does not fit.
