@@ -13,22 +13,7 @@
    "stop": 68.29,
    "cost": 17073.0,
    "opened": "2026-12-28T09:35:24.039566+05:30",
-   "bid": 82.4
-  },
-  {
-   "day": "2026-12-28",
-   "market": "STOCKS",
-   "key": "NSE_FO|79167",
-   "name": "APOLLOHOSP 9400 CE",
-   "signal": 81.85,
-   "target": 108.24,
-   "lot": 125,
-   "ask": 79.2,
-   "fill": 79.6,
-   "stop": 71.64,
-   "cost": 9950.0,
-   "opened": "2026-12-28T09:36:24.021444+05:30",
-   "bid": 99.2
+   "bid": 81.75
   },
   {
    "day": "2026-12-28",
@@ -43,7 +28,7 @@
    "stop": 29.3,
    "cost": 1628.0,
    "opened": "2026-12-28T09:41:12.539567+05:30",
-   "bid": 38.35
+   "bid": 39.7
   },
   {
    "day": "2026-12-28",
@@ -58,7 +43,7 @@
    "stop": 96.06,
    "cost": 13341.25,
    "opened": "2026-12-28T09:45:25.703364+05:30",
-   "bid": 101.1
+   "bid": 106.25
   },
   {
    "day": "2026-12-28",
@@ -73,7 +58,7 @@
    "stop": 491.91,
    "cost": 10931.4,
    "opened": "2026-12-28T09:45:43.263777+05:30",
-   "bid": 586.75
+   "bid": 611.45
   },
   {
    "day": "2026-12-28",
@@ -88,22 +73,22 @@
    "stop": 16.73,
    "cost": 464.75,
    "opened": "2026-12-28T09:46:10.698724+05:30",
-   "bid": 20.6
+   "bid": 19.6
   },
   {
    "day": "2026-12-28",
    "market": "STOCKS",
-   "key": "NSE_FO|40719",
-   "name": "DIVISLAB 12600 PE",
-   "signal": 29.05,
-   "target": 36.32,
-   "lot": 100,
-   "ask": 29.05,
-   "fill": 29.2,
-   "stop": 26.28,
-   "cost": 2920.0,
-   "opened": "2026-12-28T09:48:29.774624+05:30",
-   "bid": 28.95
+   "key": "NSE_FO|51366",
+   "name": "FORCEMOT 26500 CE",
+   "signal": 138.6,
+   "target": 164.89,
+   "lot": 25,
+   "ask": 133.05,
+   "fill": 133.72,
+   "stop": 120.35,
+   "cost": 3343.0,
+   "opened": "2026-12-28T09:54:06.268937+05:30",
+   "bid": 133.2
   }
  ],
  "closed": [
@@ -860,6 +845,122 @@
     "gst": 7.72
    },
    "net": -585.96
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|120429",
+   "name": "OFSS 9250 PE",
+   "signal": 174.8,
+   "target": 209.55,
+   "lot": 50,
+   "ask": 173.0,
+   "fill": 173.86,
+   "stop": 156.47,
+   "cost": 8693.0,
+   "opened": "2026-12-28T09:50:43.174056+05:30",
+   "bid": 154.1,
+   "status": "STOP",
+   "exit": 153.33,
+   "closed": "2026-12-28T09:52:32.775870+05:30",
+   "gross": -945.0,
+   "slip": 81.5,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 11.5,
+    "exchange": 5.81,
+    "stamp": 0.26,
+    "sebi": 0.02,
+    "gst": 8.25
+   },
+   "net": -1092.34
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|79167",
+   "name": "APOLLOHOSP 9400 CE",
+   "signal": 81.85,
+   "target": 108.24,
+   "lot": 125,
+   "ask": 79.2,
+   "fill": 79.6,
+   "stop": 71.64,
+   "cost": 9950.0,
+   "opened": "2026-12-28T09:36:24.021444+05:30",
+   "bid": 109.2,
+   "status": "TARGET",
+   "exit": 107.7,
+   "closed": "2026-12-28T09:53:45.226784+05:30",
+   "gross": 3630.0,
+   "slip": 117.5,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 20.19,
+    "exchange": 8.32,
+    "stamp": 0.3,
+    "sebi": 0.02,
+    "gst": 8.7
+   },
+   "net": 3434.96
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|86947",
+   "name": "DATAPATTNS 5200 CE",
+   "signal": 56.6,
+   "target": 66.6,
+   "lot": 125,
+   "ask": 55.15,
+   "fill": 55.43,
+   "stop": 49.89,
+   "cost": 6928.75,
+   "opened": "2026-12-28T09:53:48.345548+05:30",
+   "bid": 48.4,
+   "status": "STOP",
+   "exit": 48.16,
+   "closed": "2026-12-28T09:54:05.410757+05:30",
+   "gross": -843.75,
+   "slip": 65.0,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 9.03,
+    "exchange": 4.6,
+    "stamp": 0.21,
+    "sebi": 0.01,
+    "gst": 8.03
+   },
+   "net": -970.63
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|40719",
+   "name": "DIVISLAB 12600 PE",
+   "signal": 29.05,
+   "target": 36.32,
+   "lot": 100,
+   "ask": 29.05,
+   "fill": 29.2,
+   "stop": 26.28,
+   "cost": 2920.0,
+   "opened": "2026-12-28T09:48:29.774624+05:30",
+   "bid": 25.75,
+   "status": "STOP",
+   "exit": 25.62,
+   "closed": "2026-12-28T09:55:06.380221+05:30",
+   "gross": -330.0,
+   "slip": 28.0,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 3.84,
+    "exchange": 1.95,
+    "stamp": 0.09,
+    "sebi": 0.01,
+    "gst": 7.55
+   },
+   "net": -411.44
   }
  ],
  "missed": [
@@ -952,6 +1053,24 @@
    "signal": 25.65,
    "target": 46.02,
    "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|93459",
+   "name": "BSE 4200 PE",
+   "signal": 34.5,
+   "target": 42.25,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|86946",
+   "name": "DATAPATTNS 5100 PE",
+   "signal": 28.3,
+   "target": 34.93,
+   "why": "price moved"
   }
  ],
  "money": {
@@ -961,9 +1080,9 @@
    "need_today": 80263.4
   },
   "STOCKS": {
-   "net": -4916.0599999999995,
-   "need": 54585.95,
-   "need_today": 52551.25
+   "net": -3955.5099999999998,
+   "need": 58986.06,
+   "need_today": 54070.0
   }
  },
  "history": [],
