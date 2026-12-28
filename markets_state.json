@@ -13,7 +13,7 @@
    "stop": 20.53,
    "cost": 9694.25,
    "opened": "2026-12-28T10:17:01.898623+05:30",
-   "bid": 22.0
+   "bid": 21.5
   },
   {
    "day": "2026-12-28",
@@ -28,7 +28,7 @@
    "stop": 53.91,
    "cost": 10482.5,
    "opened": "2026-12-28T10:19:18.687581+05:30",
-   "bid": 58.5
+   "bid": 55.8
   },
   {
    "day": "2026-12-28",
@@ -43,7 +43,7 @@
    "stop": 423.26,
    "cost": 9405.8,
    "opened": "2026-12-28T10:21:31.577645+05:30",
-   "bid": 498.15
+   "bid": 459.5
   },
   {
    "day": "2026-12-28",
@@ -58,7 +58,52 @@
    "stop": 470.61,
    "cost": 10458.0,
    "opened": "2026-12-28T10:21:31.577645+05:30",
-   "bid": 552.8
+   "bid": 507.15
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|93745",
+   "name": "GRASIM 3100 CE",
+   "signal": 24.2,
+   "target": 28.95,
+   "lot": 250,
+   "ask": 24.2,
+   "fill": 24.32,
+   "stop": 21.89,
+   "cost": 6080.0,
+   "opened": "2026-12-28T10:26:45.954054+05:30",
+   "bid": 25.05
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|138431",
+   "name": "MUTHOOTFIN 2400 CE",
+   "signal": 50.1,
+   "target": 64.62,
+   "lot": 275,
+   "ask": 50.3,
+   "fill": 50.55,
+   "stop": 45.49,
+   "cost": 13901.25,
+   "opened": "2026-12-28T10:28:17.105080+05:30",
+   "bid": 49.45
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|150629",
+   "name": "WAAREEENER 1960 PE",
+   "signal": 24.5,
+   "target": 29.05,
+   "lot": 175,
+   "ask": 24.5,
+   "fill": 24.62,
+   "stop": 22.16,
+   "cost": 4308.5,
+   "opened": "2026-12-28T10:30:11.276927+05:30",
+   "bid": 23.75
   }
  ],
  "closed": [
@@ -1540,6 +1585,35 @@
     "gst": 7.79
    },
    "net": -773.6
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|105633",
+   "name": "EICHERMOT 8200 CE",
+   "signal": 104.55,
+   "target": 126.49,
+   "lot": 100,
+   "ask": 101.65,
+   "fill": 102.16,
+   "stop": 91.94,
+   "cost": 10216.0,
+   "opened": "2026-12-28T10:26:27.115810+05:30",
+   "bid": 91.8,
+   "status": "STOP",
+   "exit": 91.34,
+   "closed": "2026-12-28T10:27:24.341503+05:30",
+   "gross": -985.0,
+   "slip": 97.0,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 13.7,
+    "exchange": 6.88,
+    "stamp": 0.31,
+    "sebi": 0.02,
+    "gst": 8.44
+   },
+   "net": -1151.34
   }
  ],
  "missed": [
@@ -1695,6 +1769,33 @@
    "signal": 184.05,
    "target": 218.11,
    "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|92462",
+   "name": "BRITANNIA 4800 PE",
+   "signal": 159.75,
+   "target": 194.75,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|147543",
+   "name": "SYRMA 1580 CE",
+   "signal": 17.8,
+   "target": 21.07,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|71888",
+   "name": "APOLLOHOSP 9500 PE",
+   "signal": 50.95,
+   "target": 79.53,
+   "why": "price moved"
   }
  ],
  "money": {
@@ -1704,7 +1805,7 @@
    "need_today": 80263.4
   },
   "STOCKS": {
-   "net": -9689.570000000002,
+   "net": -10840.910000000002,
    "need": 79368.04,
    "need_today": 72620.75
   }
