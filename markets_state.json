@@ -2,21 +2,6 @@
  "open": [
   {
    "day": "2026-12-28",
-   "market": "SENSEX",
-   "key": "BSE_FO|821691",
-   "name": "SENSEX 82400 PE",
-   "signal": 588.2,
-   "target": 695.63,
-   "lot": 20,
-   "ask": 584.1,
-   "fill": 587.02,
-   "stop": 528.32,
-   "cost": 11740.4,
-   "opened": "2026-12-28T09:25:57.503259+05:30",
-   "bid": 583.8
-  },
-  {
-   "day": "2026-12-28",
    "market": "STOCKS",
    "key": "NSE_FO|151297",
    "name": "TCS 2380 CE",
@@ -28,7 +13,7 @@
    "stop": 68.29,
    "cost": 17073.0,
    "opened": "2026-12-28T09:35:24.039566+05:30",
-   "bid": 78.25
+   "bid": 83.3
   },
   {
    "day": "2026-12-28",
@@ -43,37 +28,37 @@
    "stop": 71.64,
    "cost": 9950.0,
    "opened": "2026-12-28T09:36:24.021444+05:30",
-   "bid": 75.3
+   "bid": 92.2
   },
   {
    "day": "2026-12-28",
    "market": "STOCKS",
-   "key": "NSE_FO|120428",
-   "name": "OFSS 9250 CE",
-   "signal": 68.4,
-   "target": 82.64,
+   "key": "NSE_FO|152372",
+   "name": "ULTRACEMCO 11700 PE",
+   "signal": 35.85,
+   "target": 43.83,
    "lot": 50,
-   "ask": 67.5,
-   "fill": 67.84,
-   "stop": 61.06,
-   "cost": 3392.0,
-   "opened": "2026-12-28T09:39:49.733448+05:30",
-   "bid": 67.45
+   "ask": 32.4,
+   "fill": 32.56,
+   "stop": 29.3,
+   "cost": 1628.0,
+   "opened": "2026-12-28T09:41:12.539567+05:30",
+   "bid": 30.85
   },
   {
    "day": "2026-12-28",
    "market": "STOCKS",
-   "key": "NSE_FO|141344",
-   "name": "PERSISTENT 6000 PE",
-   "signal": 57.2,
-   "target": 72.82,
+   "key": "NSE_FO|123439",
+   "name": "PERSISTENT 6100 PE",
+   "signal": 106.9,
+   "target": 132.69,
    "lot": 125,
-   "ask": 57.0,
-   "fill": 57.28,
-   "stop": 51.55,
-   "cost": 7160.0,
-   "opened": "2026-12-28T09:40:00.116362+05:30",
-   "bid": 54.8
+   "ask": 106.2,
+   "fill": 106.73,
+   "stop": 96.06,
+   "cost": 13341.25,
+   "opened": "2026-12-28T09:45:25.703364+05:30",
+   "bid": 99.85
   }
  ],
  "closed": [
@@ -656,6 +641,151 @@
     "gst": 7.88
    },
    "net": -720.86
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|141344",
+   "name": "PERSISTENT 6000 PE",
+   "signal": 57.2,
+   "target": 72.82,
+   "lot": 125,
+   "ask": 57.0,
+   "fill": 57.28,
+   "stop": 51.55,
+   "cost": 7160.0,
+   "opened": "2026-12-28T09:40:00.116362+05:30",
+   "bid": 51.1,
+   "status": "STOP",
+   "exit": 50.84,
+   "closed": "2026-12-28T09:41:28.094943+05:30",
+   "gross": -737.5,
+   "slip": 67.5,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 9.53,
+    "exchange": 4.8,
+    "stamp": 0.21,
+    "sebi": 0.01,
+    "gst": 8.07
+   },
+   "net": -867.63
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|84715",
+   "name": "BAJAJ-AUTO 10400 CE",
+   "signal": 42.0,
+   "target": 51.42,
+   "lot": 75,
+   "ask": 42.3,
+   "fill": 42.51,
+   "stop": 38.26,
+   "cost": 3188.25,
+   "opened": "2026-12-28T09:42:07.527338+05:30",
+   "bid": 38.05,
+   "status": "STOP",
+   "exit": 37.86,
+   "closed": "2026-12-28T09:42:30.931368+05:30",
+   "gross": -318.75,
+   "slip": 30.0,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 4.26,
+    "exchange": 2.14,
+    "stamp": 0.1,
+    "sebi": 0.01,
+    "gst": 7.59
+   },
+   "net": -402.84
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|120428",
+   "name": "OFSS 9250 CE",
+   "signal": 68.4,
+   "target": 82.64,
+   "lot": 50,
+   "ask": 67.5,
+   "fill": 67.84,
+   "stop": 61.06,
+   "cost": 3392.0,
+   "opened": "2026-12-28T09:39:49.733448+05:30",
+   "bid": 83.25,
+   "status": "TARGET",
+   "exit": 82.23,
+   "closed": "2026-12-28T09:43:11.481240+05:30",
+   "gross": 757.0,
+   "slip": 37.5,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 6.17,
+    "exchange": 2.67,
+    "stamp": 0.1,
+    "sebi": 0.01,
+    "gst": 7.68
+   },
+   "net": 662.88
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|103769",
+   "name": "DIXON 12000 PE",
+   "signal": 107.05,
+   "target": 130.51,
+   "lot": 50,
+   "ask": 98.2,
+   "fill": 98.69,
+   "stop": 88.82,
+   "cost": 4934.5,
+   "opened": "2026-12-28T09:43:03.573860+05:30",
+   "bid": 80.65,
+   "status": "STOP",
+   "exit": 80.25,
+   "closed": "2026-12-28T09:43:21.586016+05:30",
+   "gross": -877.5,
+   "slip": 44.5,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 6.02,
+    "exchange": 3.18,
+    "stamp": 0.15,
+    "sebi": 0.01,
+    "gst": 7.77
+   },
+   "net": -979.13
+  },
+  {
+   "day": "2026-12-28",
+   "market": "SENSEX",
+   "key": "BSE_FO|821691",
+   "name": "SENSEX 82400 PE",
+   "signal": 588.2,
+   "target": 695.63,
+   "lot": 20,
+   "ask": 584.1,
+   "fill": 587.02,
+   "stop": 528.32,
+   "cost": 11740.4,
+   "opened": "2026-12-28T09:25:57.503259+05:30",
+   "bid": 528.25,
+   "status": "STOP",
+   "exit": 525.61,
+   "closed": "2026-12-28T09:43:31.738188+05:30",
+   "gross": -1117.0,
+   "slip": 111.2,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 15.77,
+    "exchange": 7.23,
+    "stamp": 0.35,
+    "sebi": 0.02,
+    "gst": 8.51
+   },
+   "net": -1300.08
   }
  ],
  "missed": [
@@ -721,16 +851,34 @@
    "signal": 33.55,
    "target": 39.49,
    "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|82343",
+   "name": "COFORGE 2180 PE",
+   "signal": 18.7,
+   "target": 22.87,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|136419",
+   "name": "M&M 3400 CE",
+   "signal": 48.25,
+   "target": 60.14,
+   "why": "price moved"
   }
  ],
  "money": {
   "SENSEX": {
-   "net": -8305.990000000002,
+   "net": -9606.070000000002,
    "need": 80263.4,
    "need_today": 80263.4
   },
   "STOCKS": {
-   "net": -2743.3799999999997,
+   "net": -4330.099999999999,
    "need": 54585.95,
    "need_today": 52551.25
   }
