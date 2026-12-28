@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Why was (or wasn't) each S3 alert traded today? Read-only; prints no secrets."""
+import json
+import subprocess
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+STATE = '/var/lib/nifty-bot/state/state.json'
+
+
+def main(path=STATE):
+    s = json.load(open(path))
+    day = datetime.now(ZoneInfo('Asia/Kolkata')).date().isoformat()
+    k = s.get('kotak_live', {})
+    print('Day', day, '| STOP is', 'ON' if k.get('halted') else 'off')
+    groups = {}
+    for z in s['trades']:
+        if z['day'] == day and z['strategy'] == 'S3' and z['direction'] == 'UP' and not z['shadow']:
+            groups.setdefault((z['entered'][11:19], z['side']), []).append(z)
+    print('\nS3 buy alerts:', len(groups) or 'none')
+    for (at, side), zs in groups.items():
+        z = min(zs, key=lambda x: abs(x['strike']-x['features_snapshot']['spot']))
+        print(f"{at} {z['strike']:g} {side} ask {z['features_snapshot']['market']['ask_price']} ({len(zs)} together)")
+    print('\nNot taken:')
+    for x in k.get('skipped', []):
+        if x[0] == day:
+            print('-', x[1], '|', x[2])
+    print('\nOrders:')
+    for r in k.get('rows', []):
+        if r['day'] == day:
+            print('-', r.get('at', '')[11:19], r['name'], r['status'], 'qty', r['qty'], 'limit', r['limit'], 'fill', r.get('fill'), '|', r.get('reason', ''))
+    print('\nPrice moves:')
+    try:
+        for line in open(path.replace('state.json', 'moves.jsonl')):
+            x = json.loads(line)
+            if x['day'] == day and x['chosen']:
+                print('-', x['at'], x['name'], 'alert', x['alert'], 'first look', x['first'], 'later %', x['moves'])
+    except OSError:
+        print('- none finished yet')
+    print('\nService:', subprocess.run(['systemctl', 'is-active', 'nifty-bot'], capture_output=True, text=True).stdout.strip())
+    print(subprocess.run("journalctl -u nifty-bot --since today -n 12 --no-pager -o short | cut -c8-170", shell=True, capture_output=True, text=True).stdout)
+
+
+if __name__ == '__main__':
+    main()
