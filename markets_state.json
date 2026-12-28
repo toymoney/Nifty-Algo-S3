@@ -13,7 +13,7 @@
    "stop": 68.29,
    "cost": 17073.0,
    "opened": "2026-12-28T09:35:24.039566+05:30",
-   "bid": 77.4
+   "bid": 80.15
   },
   {
    "day": "2026-12-28",
@@ -28,37 +28,37 @@
    "stop": 96.06,
    "cost": 13341.25,
    "opened": "2026-12-28T09:45:25.703364+05:30",
-   "bid": 112.9
+   "bid": 110.7
   },
   {
    "day": "2026-12-28",
    "market": "STOCKS",
-   "key": "NSE_FO|147846",
-   "name": "TITAN 4700 CE",
-   "signal": 35.45,
-   "target": 41.97,
-   "lot": 175,
-   "ask": 35.4,
-   "fill": 35.58,
-   "stop": 32.02,
-   "cost": 6226.5,
-   "opened": "2026-12-28T10:08:00.763289+05:30",
-   "bid": 34.55
+   "key": "NSE_FO|78961",
+   "name": "BSE 4150 CE",
+   "signal": 30.5,
+   "target": 35.94,
+   "lot": 200,
+   "ask": 30.45,
+   "fill": 30.6,
+   "stop": 27.54,
+   "cost": 6120.0,
+   "opened": "2026-12-28T10:14:50.251836+05:30",
+   "bid": 29.25
   },
   {
    "day": "2026-12-28",
    "market": "STOCKS",
-   "key": "NSE_FO|86948",
-   "name": "DATAPATTNS 5200 PE",
-   "signal": 76.3,
-   "target": 96.84,
-   "lot": 125,
-   "ask": 76.5,
-   "fill": 76.88,
-   "stop": 69.19,
-   "cost": 9610.0,
-   "opened": "2026-12-28T10:09:52.736596+05:30",
-   "bid": 73.6
+   "key": "NSE_FO|103599",
+   "name": "DIVISLAB 12800 PE",
+   "signal": 74.05,
+   "target": 98.03,
+   "lot": 100,
+   "ask": 73.1,
+   "fill": 73.47,
+   "stop": 66.12,
+   "cost": 7347.0,
+   "opened": "2026-12-28T10:15:19.370321+05:30",
+   "bid": 69.1
   }
  ],
  "closed": [
@@ -1221,6 +1221,93 @@
     "gst": 9.3
    },
    "net": 2581.58
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|147846",
+   "name": "TITAN 4700 CE",
+   "signal": 35.45,
+   "target": 41.97,
+   "lot": 175,
+   "ask": 35.4,
+   "fill": 35.58,
+   "stop": 32.02,
+   "cost": 6226.5,
+   "opened": "2026-12-28T10:08:00.763289+05:30",
+   "bid": 42.7,
+   "status": "TARGET",
+   "exit": 41.76,
+   "closed": "2026-12-28T10:14:05.865708+05:30",
+   "gross": 1149.75,
+   "slip": 68.25,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 10.96,
+    "exchange": 4.81,
+    "stamp": 0.19,
+    "sebi": 0.01,
+    "gst": 8.07
+   },
+   "net": 1017.46
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|86948",
+   "name": "DATAPATTNS 5200 PE",
+   "signal": 76.3,
+   "target": 96.84,
+   "lot": 125,
+   "ask": 76.5,
+   "fill": 76.88,
+   "stop": 69.19,
+   "cost": 9610.0,
+   "opened": "2026-12-28T10:09:52.736596+05:30",
+   "bid": 58.35,
+   "status": "STOP",
+   "exit": 58.06,
+   "closed": "2026-12-28T10:15:06.913237+05:30",
+   "gross": -2268.75,
+   "slip": 83.75,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 10.89,
+    "exchange": 5.99,
+    "stamp": 0.29,
+    "sebi": 0.02,
+    "gst": 8.28
+   },
+   "net": -2417.97
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|145694",
+   "name": "SOLARINDS 19000 PE",
+   "signal": 78.4,
+   "target": 109.89,
+   "lot": 25,
+   "ask": 77.4,
+   "fill": 77.79,
+   "stop": 70.01,
+   "cost": 1944.75,
+   "opened": "2026-12-28T10:13:01.250603+05:30",
+   "bid": 70.0,
+   "status": "STOP",
+   "exit": 69.65,
+   "closed": "2026-12-28T10:15:17.068453+05:30",
+   "gross": -185.0,
+   "slip": 18.5,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 2.61,
+    "exchange": 1.31,
+    "stamp": 0.06,
+    "sebi": 0.0,
+    "gst": 7.44
+   },
+   "net": -254.92
   }
  ],
  "missed": [
@@ -1331,6 +1418,15 @@
    "signal": 28.3,
    "target": 34.93,
    "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|128371",
+   "name": "INDIGO 5300 CE",
+   "signal": 39.2,
+   "target": 48.82,
+   "why": "price moved"
   }
  ],
  "money": {
@@ -1340,7 +1436,7 @@
    "need_today": 80263.4
   },
   "STOCKS": {
-   "net": -4687.320000000001,
+   "net": -6342.75,
    "need": 76576.26,
    "need_today": 72620.75
   }
