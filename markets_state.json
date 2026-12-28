@@ -13,22 +13,7 @@
    "stop": 68.29,
    "cost": 17073.0,
    "opened": "2026-12-28T09:35:24.039566+05:30",
-   "bid": 80.15
-  },
-  {
-   "day": "2026-12-28",
-   "market": "STOCKS",
-   "key": "NSE_FO|123439",
-   "name": "PERSISTENT 6100 PE",
-   "signal": 106.9,
-   "target": 132.69,
-   "lot": 125,
-   "ask": 106.2,
-   "fill": 106.73,
-   "stop": 96.06,
-   "cost": 13341.25,
-   "opened": "2026-12-28T09:45:25.703364+05:30",
-   "bid": 110.7
+   "bid": 90.35
   },
   {
    "day": "2026-12-28",
@@ -43,22 +28,52 @@
    "stop": 27.54,
    "cost": 6120.0,
    "opened": "2026-12-28T10:14:50.251836+05:30",
-   "bid": 29.25
+   "bid": 34.6
   },
   {
    "day": "2026-12-28",
    "market": "STOCKS",
-   "key": "NSE_FO|103599",
-   "name": "DIVISLAB 12800 PE",
-   "signal": 74.05,
-   "target": 98.03,
-   "lot": 100,
-   "ask": 73.1,
-   "fill": 73.47,
-   "stop": 66.12,
-   "cost": 7347.0,
-   "opened": "2026-12-28T10:15:19.370321+05:30",
-   "bid": 69.1
+   "key": "NSE_FO|136292",
+   "name": "LUPIN 2080 CE",
+   "signal": 22.7,
+   "target": 26.95,
+   "lot": 425,
+   "ask": 22.7,
+   "fill": 22.81,
+   "stop": 20.53,
+   "cost": 9694.25,
+   "opened": "2026-12-28T10:17:01.898623+05:30",
+   "bid": 23.5
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|150631",
+   "name": "WAAREEENER 2000 PE",
+   "signal": 59.15,
+   "target": 70.38,
+   "lot": 175,
+   "ask": 59.6,
+   "fill": 59.9,
+   "stop": 53.91,
+   "cost": 10482.5,
+   "opened": "2026-12-28T10:19:18.687581+05:30",
+   "bid": 57.75
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|72807",
+   "name": "ATHERENERG 2120 CE",
+   "signal": 28.5,
+   "target": 33.96,
+   "lot": 375,
+   "ask": 28.5,
+   "fill": 28.64,
+   "stop": 25.78,
+   "cost": 10740.0,
+   "opened": "2026-12-28T10:19:55.091435+05:30",
+   "bid": 27.65
   }
  ],
  "closed": [
@@ -1308,6 +1323,93 @@
     "gst": 7.44
    },
    "net": -254.92
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|103599",
+   "name": "DIVISLAB 12800 PE",
+   "signal": 74.05,
+   "target": 98.03,
+   "lot": 100,
+   "ask": 73.1,
+   "fill": 73.47,
+   "stop": 66.12,
+   "cost": 7347.0,
+   "opened": "2026-12-28T10:15:19.370321+05:30",
+   "bid": 62.95,
+   "status": "STOP",
+   "exit": 62.64,
+   "closed": "2026-12-28T10:17:25.309294+05:30",
+   "gross": -1015.0,
+   "slip": 68.0,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 9.4,
+    "exchange": 4.84,
+    "stamp": 0.22,
+    "sebi": 0.01,
+    "gst": 8.07
+   },
+   "net": -1145.54
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|123439",
+   "name": "PERSISTENT 6100 PE",
+   "signal": 106.9,
+   "target": 132.69,
+   "lot": 125,
+   "ask": 106.2,
+   "fill": 106.73,
+   "stop": 96.06,
+   "cost": 13341.25,
+   "opened": "2026-12-28T09:45:25.703364+05:30",
+   "bid": 92.2,
+   "status": "STOP",
+   "exit": 91.74,
+   "closed": "2026-12-28T10:19:47.320363+05:30",
+   "gross": -1750.0,
+   "slip": 123.75,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 17.2,
+    "exchange": 8.81,
+    "stamp": 0.4,
+    "sebi": 0.02,
+    "gst": 8.79
+   },
+   "net": -1948.98
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|109722",
+   "name": "LODHA 1220 PE",
+   "signal": 24.15,
+   "target": 30.62,
+   "lot": 625,
+   "ask": 24.15,
+   "fill": 24.27,
+   "stop": 21.84,
+   "cost": 15168.75,
+   "opened": "2026-12-28T10:16:53.848335+05:30",
+   "bid": 21.6,
+   "status": "STOP",
+   "exit": 21.49,
+   "closed": "2026-12-28T10:20:28.586009+05:30",
+   "gross": -1593.75,
+   "slip": 143.75,
+   "costs": {
+    "brokerage": 40.0,
+    "stt": 20.15,
+    "exchange": 10.16,
+    "stamp": 0.46,
+    "sebi": 0.03,
+    "gst": 9.03
+   },
+   "net": -1817.33
   }
  ],
  "missed": [
@@ -1427,6 +1529,42 @@
    "signal": 39.2,
    "target": 48.82,
    "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|93743",
+   "name": "GRASIM 3060 CE",
+   "signal": 49.05,
+   "target": 58.0,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|113262",
+   "name": "GRASIM 3080 CE",
+   "signal": 32.05,
+   "target": 39.19,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "STOCKS",
+   "key": "NSE_FO|121653",
+   "name": "PAGEIND 30500 CE",
+   "signal": 74.9,
+   "target": 93.14,
+   "why": "price moved"
+  },
+  {
+   "day": "2026-12-28",
+   "market": "BANKNIFTY",
+   "key": "NSE_FO|53246",
+   "name": "BANKNIFTY 63000 CE",
+   "signal": 184.05,
+   "target": 218.11,
+   "why": "price moved"
   }
  ],
  "money": {
@@ -1436,8 +1574,8 @@
    "need_today": 80263.4
   },
   "STOCKS": {
-   "net": -6342.75,
-   "need": 76576.26,
+   "net": -11254.6,
+   "need": 79368.04,
    "need_today": 72620.75
   }
  },
