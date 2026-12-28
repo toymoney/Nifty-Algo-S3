@@ -181,6 +181,18 @@ class LiveTests(unittest.TestCase):
         class Bad:
             def watch(self,s):raise ValueError
         self.live.moves=Bad();self.assertEqual(self.buy()['status'],'OPEN')
+    def test_separate_control_bot(self):
+        got=[];posts=[]
+        class R:
+            def json(s):return {'ok':True,'result':[{'update_id':5,'message':{'message_id':1,'date':self.now.timestamp(),'text':'status','from':{'id':9},'chat':{'id':9}}}]}
+        with patch.dict(os.environ,{'TELEGRAM_CONTROL_TOKEN':'c','TELEGRAM_CONTROL_ID':'9'}),\
+             patch.object(kotak_live.requests,'get',lambda u,**k:(got.append(u),R())[1]),patch.object(kotak_live.requests,'post',lambda u,**k:posts.append((u,k['json']))):
+            self.live.commands();self.live.private_out()
+        self.assertIn('/botc/getUpdates',got[0]);self.assertIn('/botc/sendMessage',posts[0][0]);self.assertEqual(posts[0][1]['chat_id'],'9')
+        self.assertIn('logged in: yes',posts[0][1]['text']);self.assertIn('logged in: yes',self.texts());self.assertEqual(len(posts),1)
+    def test_code_with_space_and_ignored_code(self):
+        self.live.command('123 456');self.assertIn('already logged in',self.texts())
+        self.live.k.forget();self.live.command('123 456');self.assertIn('KOTAK logged in',self.texts())
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):

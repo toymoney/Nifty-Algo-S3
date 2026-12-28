@@ -210,6 +210,7 @@ class KotakLive:
         self.full_upto = float(env('KOTAK_FULL_UPTO', '80000'))    # money up to this is used in full on one alert
         self.moves = None                                          # move_tracker.py, measuring only
         self.tries, self.fails, self.last_auto = 0, 0, 0.
+        self.private, self.replied = [], set()
 
     # ---------- helpers ----------
     def say(self, text, key=None):
@@ -643,17 +644,30 @@ class KotakLive:
         return '\n'.join(lines)
 
     # ---------- login and Telegram control ----------
+    def reply(self, text, key=None):
+        """Answers go to the channel, and also privately when a separate control bot is set."""
+        self.say(text, key)
+        if env('TELEGRAM_CONTROL_TOKEN') and (not key or key not in self.replied):
+            self.replied.add(key)
+            self.private.append(text)
+
+    def private_out(self):
+        while self.private:
+            text = self.private.pop(0)                 # best effort: the channel has the reliable copy
+            requests.post(f"https://api.telegram.org/bot{env('TELEGRAM_CONTROL_TOKEN')}/sendMessage",
+                          json={'chat_id': env('TELEGRAM_CONTROL_ID'), 'text': text}, timeout=5)
+
     def after_login(self, why):
         if why:
             self.tries += 1
-            self.say(f'KOTAK login failed: {why}.'+(' Too many tries; restart the bot to try again.' if self.tries >= 3 else ' Send a fresh 6-digit code.'))
+            self.reply(f'KOTAK login failed: {why}.'+(' Too many tries; restart the bot to try again.' if self.tries >= 3 else ' Send a fresh 6-digit code.'))
             return
         self.tries = 0
         try:
             self.k.load_contracts()
         except Exception as exc:
-            self.say(f'KOTAK WARNING: contract list not loaded ({type(exc).__name__}); will retry at the first signal.')
-        self.say(f'KOTAK logged in. Mode: {"LIVE" if self.armed else "DRY RUN (no orders)"}\n'
+            self.reply(f'KOTAK WARNING: contract list not loaded ({type(exc).__name__}); will retry at the first signal.')
+        self.reply(f'KOTAK logged in. Mode: {"LIVE" if self.armed else "DRY RUN (no orders)"}\n'
                  f'Server IP seen by Kotak: {self.k.ip()}\nAvailable funds: Rs {self.k.funds():.0f}')
 
     def ensure_login(self):
@@ -667,10 +681,11 @@ class KotakLive:
                 import pyotp
                 self.after_login(self.k.login(pyotp.TOTP(secret.replace(' ', '')).now()))
         else:
-            self.say('KOTAK login needed. Reply here with the 6-digit code from your authenticator app.', f'login-{t:%Y%m%d%H}')
+            self.reply('KOTAK login needed. Reply here with the 6-digit code from your authenticator app.', f'login-{t:%Y%m%d%H}')
 
     def commands(self):
-        token, owner = env('TELEGRAM_BOT_TOKEN'), env('TELEGRAM_CONTROL_ID') or env('TELEGRAM_CHAT_ID')
+        # A bot whose messages go to a website (webhook) cannot be read here, so commands may use their own bot.
+        token, owner = env('TELEGRAM_CONTROL_TOKEN') or env('TELEGRAM_BOT_TOKEN'), env('TELEGRAM_CONTROL_ID') or env('TELEGRAM_CHAT_ID')
         try:
             body = requests.get(f'https://api.telegram.org/bot{token}/getUpdates',
                 params={'offset': self.d['offset'], 'timeout': 0, 'allowed_updates': '["message"]'}, timeout=10).json()
@@ -683,7 +698,7 @@ class KotakLive:
             if str((m.get('from') or {}).get('id')) != owner or str((m.get('chat') or {}).get('id')) != owner:
                 continue
             self.command((m.get('text') or '').strip().upper().lstrip('/'), self.clock().timestamp()-f(m.get('date')))
-            if (m.get('text') or '').strip().isdigit():
+            if (m.get('text') or '').replace(' ', '').isdigit():
                 try:
                     requests.post(f'https://api.telegram.org/bot{token}/deleteMessage',
                                   json={'chat_id': owner, 'message_id': m['message_id']}, timeout=10)
@@ -691,32 +706,36 @@ class KotakLive:
                     pass
 
     def command(self, text, age=0):
+        if text.replace(' ', '').isdigit():
+            text = text.replace(' ', '')
         if text == 'STOP':                             # honoured even if it waited while the bot was down
             self.d['halted'] = True
             rows = self.open_rows()
             for r in rows:
                 r['exiting'] = r.get('exiting') or 'MANUAL_STOP'
-            self.say('KOTAK: STOPPED. No new trades until you send START.'+(f' Closing {len(rows)} open position(s) now.' if rows else ''))
+            self.reply('KOTAK: STOPPED. No new trades until you send START.'+(f' Closing {len(rows)} open position(s) now.' if rows else ''))
         elif age > 120:
-            return
+            self.reply('KOTAK: your message arrived too late and was ignored. Please send it again.', 'late')
         elif text == 'START':
             self.d['halted'] = False
-            self.say(f'KOTAK: entries allowed again. Mode: {"LIVE" if self.armed else "DRY RUN"}.')
+            self.reply(f'KOTAK: entries allowed again. Mode: {"LIVE" if self.armed else "DRY RUN"}.')
         elif text == 'MOVES' and self.moves:           # the recorded entry study, only when asked
-            self.say(self.moves.report() or 'No finished price records yet.')
+            self.reply(self.moves.report() or 'No finished price records yet.')
         elif text == 'STATUS':
             rows = self.open_rows()
-            self.say(f'KOTAK {"LIVE" if self.armed else "DRY RUN"} | logged in: {"yes" if self.k.ready else "NO"} | '
+            self.reply(f'KOTAK {"LIVE" if self.armed else "DRY RUN"} | logged in: {"yes" if self.k.ready else "NO"} | '
                      f'{"STOPPED" if self.d["halted"] else "active"}\nOpen: {", ".join(r["name"]+" ("+r["status"]+")" for r in rows) or "none"}\n'
                      f'Today: {len(self.done())} closed, Rs {sum(x["net_rs"] for x in self.done()):+.0f}, stop-losses {self.stops_today()} of {self.max_stops}\n'
                      f'Fund Rs {self.equity():.0f}, free Rs {self.free():.0f}')
         elif len(text) == 6 and text.isdigit() and not self.k.ready and self.tries < 3:
             self.after_login(self.k.login(text))
+        elif text.isdigit():
+            self.reply('KOTAK: already logged in, no code needed.' if self.k.ready else 'KOTAK: code not used. Send 6 digits; after 3 failed tries the bot must be restarted.')
         self.bot.save()
 
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
-        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal):
+        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal, self.private_out):
             try:
                 part()
             except Exception as exc:

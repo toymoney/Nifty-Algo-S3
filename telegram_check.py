@@ -11,7 +11,7 @@ from details_check import load
 
 def main():
     v = load()
-    url = f"https://api.telegram.org/bot{v['TELEGRAM_BOT_TOKEN']}/"
+    url = f"https://api.telegram.org/bot{v.get('TELEGRAM_CONTROL_TOKEN') or v['TELEGRAM_BOT_TOKEN']}/"
 
     def call(method, **params):
         try:
