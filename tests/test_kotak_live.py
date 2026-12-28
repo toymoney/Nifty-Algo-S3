@@ -179,7 +179,6 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(self.live.lots_for(102.5,65,False),6)
     def test_move_tracker_cannot_break_a_trade(self):
         class Bad:
-            items=[];messages=[]
             def watch(self,s):raise ValueError
         self.live.moves=Bad();self.assertEqual(self.buy()['status'],'OPEN')
     def test_three_together_is_half_fund_nearest_atm(self):

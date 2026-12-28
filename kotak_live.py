@@ -702,6 +702,8 @@ class KotakLive:
         elif text == 'START':
             self.d['halted'] = False
             self.say(f'KOTAK: entries allowed again. Mode: {"LIVE" if self.armed else "DRY RUN"}.')
+        elif text == 'MOVES' and self.moves:           # the recorded entry study, only when asked
+            self.say(self.moves.report() or 'No finished price records yet.')
         elif text == 'STATUS':
             rows = self.open_rows()
             self.say(f'KOTAK {"LIVE" if self.armed else "DRY RUN"} | logged in: {"yes" if self.k.ready else "NO"} | '
@@ -712,22 +714,9 @@ class KotakLive:
             self.after_login(self.k.login(text))
         self.bot.save()
 
-    def moves_out(self):
-        if not self.moves:
-            return
-        while self.moves.messages:
-            self.say(self.moves.messages.popleft())
-        t = self.clock()
-        if t.time() >= dt_time(15, 32) and self.d.get('entry_test') != self.today() and not self.moves.items:
-            self.d['entry_test'] = self.today()
-            text = self.moves.report(self.today())
-            if text:
-                self.say(text, 'entry-test-'+self.today())
-            self.bot.save()
-
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
-        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal, self.moves_out):
+        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal):
             try:
                 part()
             except Exception as exc:

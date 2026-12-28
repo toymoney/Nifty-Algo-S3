@@ -1,12 +1,12 @@
 """Watches how the price moves right after each S3 buy alert. Measures only: it never sends an
 order and never changes one. It runs in its own thread with its own connection, so a slow or
-failed quote here cannot delay a real trade.
+failed quote here cannot delay a real trade. Results go to moves.jsonl; no Telegram alerts.
 
 For every alert it answers: how far had the price moved at the first look, and would a wider
 limit (1, 2, 3, 5%) or checking for longer (once, 10 s, 60 s) have got in, and how did it end?
 """
 from collections import deque
-from datetime import datetime, time as dt_time
+from datetime import datetime
 import json
 from pathlib import Path
 import threading
@@ -19,7 +19,6 @@ from s3_algo import IST, LOT, MAX_QUOTE_AGE, MIN_EDGE, SQUARE_OFF, STOP_PCT, cha
 LIMITS = (1, 2, 3, 5)                    # % above the alert price
 WATCH = ((0, 'one look'), (10, '10 sec'), (60, '60 sec'))
 MARKS = (5, 10, 30, 60, 300)             # seconds after the alert
-REPORT = dt_time(15, 32)
 
 
 class MoveTracker:
@@ -28,7 +27,7 @@ class MoveTracker:
         self.fetch = fetch or self.quotes
         self.clock = clock or (lambda: datetime.now(IST))
         self.mono, self.sleep = mono, sleep
-        self.new, self.messages = deque(), deque()   # the only things shared with the main thread
+        self.new = deque()                           # the only thing shared with the main thread
         self.items, self.thread, self.session = [], None, None
 
     # ---------- main thread ----------
@@ -46,7 +45,7 @@ class MoveTracker:
                 self.new.append(dict(day=t.date().isoformat(), at=t.strftime('%H:%M:%S'), key=z['key'],
                     name=f'Nifty {z["strike"]:g} {z["side"]}', alert=float(z['features_snapshot']['market']['ask_price']),
                     target=float(z['target']), chosen=z is best, together=len(group), t0=self.mono(), looks=0,
-                    first=None, moves={}, entries={}, lowest=None, told=False))
+                    first=None, moves={}, entries={}, lowest=None))
         if self.new and not (self.thread and self.thread.is_alive()):
             self.thread = threading.Thread(target=self.run, daemon=True, name='moves')
             self.thread.start()
@@ -122,31 +121,13 @@ class MoveTracker:
                     if (limit not in x['entries'] and age <= MAX_QUOTE_AGE and ask <= x['alert']*(1+limit/100)
                             and x['target']/ask-1 >= MIN_EDGE):
                         x['entries'][limit] = dict(price=ask, sec=round(sec, 1), look=x['looks'])
-        if not x['told'] and (sec > WATCH[-1][0] or over):
-            x['told'] = True
-            if x['chosen']:
-                self.messages.append(self.text(x))
         if over or (sec > 300 and all('exit' in e for e in x['entries'].values())):
             self.items.remove(x)
-            row = {k: v for k, v in x.items() if k not in ('t0', 'told')}
+            row = {k: v for k, v in x.items() if k != 't0'}
             with self.path.open('a') as f:
                 f.write(json.dumps(row)+'\n')
 
-    def text(self, x):
-        head = f'S3 MOVE CHECK | {x["name"]} | {x["at"]}'+(f' | {x["together"]} alerts together' if x['together'] > 1 else '')
-        if not x['first']:
-            return head+'\nNo live price in the first minute.'
-        a = x['first']
-        lines = [head, f'Alert price {x["alert"]:.2f}', f'First look after {a["sec"]:.1f} sec: {a["ask"]:.2f} ({a["pct"]:+.1f}%)']
-        later = ' | '.join(f'{m}s {x["moves"][m]:+.1f}%' for m in MARKS if m in x['moves'])
-        if later:
-            lines.append(later)
-        for limit in LIMITS:
-            e = x['entries'].get(limit)
-            lines.append(f'{limit}% limit: '+(f'in at {e["price"]:.2f}, look {e["look"]} ({e["sec"]:.0f} sec)' if e else 'not possible in 60 sec'))
-        return '\n'.join(lines)
-
-    # ---------- evening report (main thread) ----------
+    # ---------- report, only when asked (main thread) ----------
     def rows(self):
         out = []
         if self.path.exists():
@@ -169,16 +150,17 @@ class MoveTracker:
                 lines.append(f'{limit}%, {label}: {len(es)} in'+(f', {n("TARGET")} target, {n("STOP")} SL, avg {sum(net)/len(net):+.1f}%' if es else ''))
         return lines
 
-    def report(self, day):
+    def report(self):
         rows = self.rows()
-        today = [x for x in rows if x['day'] == day]
-        if not today:
+        if not rows:
             return None
+        day = max(x['day'] for x in rows)
+        today = [x for x in rows if x['day'] == day]
         first = [x['first']['pct'] for x in today if x['first']]
         lines = [f'S3 ENTRY TEST | {day}', f'{len(today)} alerts (nearest ATM of each group). Simulated entries, after charges.']
         if first:
             lines.append(f'Move at first look: average {sum(first)/len(first):+.1f}%, already above 2%: {sum(p > 2 for p in first)} of {len(first)}')
-        lines += ['\nTODAY (limit, how long to keep checking)', *self.table(today)]
+        lines += [f'\n{day} (limit, how long to keep checking)', *self.table(today)]
         days = len({x['day'] for x in rows})
         if days > 1:
             lines += [f'\nALL {days} DAYS, {len(rows)} alerts', *self.table(rows)]
