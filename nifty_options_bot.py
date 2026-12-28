@@ -564,7 +564,8 @@ class Bot:
             if c['expiry']==day['expiry'] and num(c['strike_price'])==day['previous_atm']:
                 if c['instrument_type'] in ('CE','PE'):
                     day['opening_contracts'][c['instrument_type']]=c['instrument_key']
-        self.emit('online-'+date, f'Nifty research bot ONLINE | {date}\nExpiry {day["expiry"]}; previous-close ATM {day["previous_atm"]}.\nS1 Kronos + learning; S2 opening gap; S3 relative fair value.\nPaper alerts only. Daily report around 16:15 IST.')
+        mode=('LIVE: S3 places real Kotak orders after login.' if self.live.armed else 'Kotak DRY RUN: no real orders.') if self.live else 'Paper alerts only.'
+        self.emit('online-'+date, f'Nifty research bot ONLINE | {date}\nExpiry {day["expiry"]}; previous-close ATM {day["previous_atm"]}.\nS1 Kronos + learning; S2 opening gap; S3 relative fair value.\n{mode} Daily report around 16:15 IST.')
         self.save()
         return day
 
