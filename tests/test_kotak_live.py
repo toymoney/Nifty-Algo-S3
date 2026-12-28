@@ -81,7 +81,7 @@ class LiveTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.now=datetime(2026,12,28,10,0,tzinfo=IST);self.mono=0.
         p=patch.dict(os.environ,{'LIVE_TRADING':'YES','KOTAK_CONSUMER_KEY':'k','KOTAK_MOBILE':'+91','KOTAK_UCC':'U','KOTAK_MPIN':'1',
-            'NEO_SCRIP_CACHE_DIR':self.tmp.name+'/c','NEO_LOG_FILE_ENABLED':'false','TELEGRAM_BOT_TOKEN':'t','TELEGRAM_CHAT_ID':'7','KOTAK_TOTP_SECRET':'','KOTAK_FUND':'13500'})
+            'NEO_SCRIP_CACHE_DIR':self.tmp.name+'/c','NEO_LOG_FILE_ENABLED':'false','TELEGRAM_BOT_TOKEN':'t','TELEGRAM_CHAT_ID':'7','KOTAK_TOTP_SECRET':'','KOTAK_FUND':'13500','KOTAK_FULL_UPTO':'0'})
         p.start();self.addCleanup(p.stop)
         p=patch.object(kotak_live.time,'monotonic',lambda:self.mono);p.start();self.addCleanup(p.stop)
         self.srv=Server()
@@ -170,6 +170,18 @@ class LiveTests(unittest.TestCase):
         n=len(self.srv.orders);self.live.on_signals(self.sig());self.assertEqual(len(self.srv.orders),n);self.assertIn('free fund is',self.texts())
         self.assertEqual({k:v//65 for k,v in self.srv.pos.items()},{SYM:7,'NIFTY26DEC25000PE':8})
         self.price(121);self.go();self.assertEqual(self.srv.net,0);self.assertGreater(self.live.equity(),117000)
+    def test_full_money_up_to_80k_then_half(self):
+        self.live.fund=100000.;self.live.full_upto=80000.;one=102.5*65*1.005
+        for cash,use in ((10000,10000),(25000,25000),(80000,80000),(80001,40000.5),(88000,44000),(500000,50000)):
+            self.srv.cash=str(cash);self.assertEqual(self.live.lots_for(102.5,65,False),int(use//one),cash)
+        # 88k: the first alert takes 44k, the second one still counts the 88k and takes the other half
+        self.srv.cash='88000';self.live.on_signals(self.sig());spent=self.live.equity()-self.live.free();self.srv.cash=str(88000-spent)
+        self.assertEqual(self.live.lots_for(102.5,65,False),6)
+    def test_move_tracker_cannot_break_a_trade(self):
+        class Bad:
+            items=[];messages=[]
+            def watch(self,s):raise ValueError
+        self.live.moves=Bad();self.assertEqual(self.buy()['status'],'OPEN')
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):

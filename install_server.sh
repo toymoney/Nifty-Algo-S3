@@ -13,8 +13,8 @@ APT=(apt-get -o DPkg::Lock::Timeout=600 -qq)          # a new server may still b
 python3 -c 'import sys; sys.exit(sys.version_info < (3,10))' || { echo "Python 3.10+ needed. Use Ubuntu 22.04 or 24.04."; exit 1; }
 id niftybot >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin niftybot
 mkdir -p "$APP/tests" "$DATA/state" "$DATA/secrets"
-cp "$SRC"/{nifty_options_bot,s3_algo,kotak_live}.py "$APP/"
-cp "$SRC"/tests/test_{bot,s3_algo,kotak_live}.py "$APP/tests/"
+cp "$SRC"/{nifty_options_bot,s3_algo,kotak_live,move_tracker}.py "$APP/"
+cp "$SRC"/tests/test_{bot,s3_algo,kotak_live,move_tracker}.py "$APP/tests/"
 if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 1500000 ] && [ ! -f /swapfile ]; then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap -q /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab || true
 fi
@@ -49,7 +49,9 @@ KOTAK_TOTP_SECRET=''
 # ---- NIFTY trading rules ----
 # starting fund in rupees; profit and loss are added to it automatically
 KOTAK_FUND='100000'
-# share of the fund for a normal alert (0.5 = half)
+# money up to this amount: one alert may use all of it. Above it: the share below
+KOTAK_FULL_UPTO='80000'
+# share of the money for a normal alert (0.5 = half)
 KOTAK_SINGLE_SHARE='0.5'
 # this many same-side alerts together = burst: nearest ATM with all free money
 KOTAK_BURST_MIN='4'

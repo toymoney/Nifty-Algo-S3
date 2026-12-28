@@ -11,7 +11,7 @@ S3's signal rules are unchanged.
 
 ## NIFTY live rules
 - Fund starts at Rs 1,00,000. Losses are taken off it. Profits first refill it to Rs 1,00,000; only what is above that is for you to withdraw: the bot reminds you the next trading day at 3:31 pm (Kotak has no withdrawal API).
-- 1 to 3 alerts together on one side: the option nearest ATM, with half the fund.
+- 1 to 3 alerts together on one side: the option nearest ATM. Up to Rs 80,000 in the account: all the free money. Above that: half of the money.
 - 4 or more together on one side: the option nearest ATM, with all free money.
 - New alert while a trade is open: taken with leftover money. Skipped if 1 lot does not fit.
 - Entry is a limit order at most 2% above the signal price; if the price has gone, you get a "not taken" message.

@@ -487,6 +487,8 @@ class Bot:
         if os.getenv('KOTAK_ENABLED')=='true':  # own server only; GitHub Actions never sets this
             from kotak_live import KotakLive
             self.live=KotakLive(self)
+            from move_tracker import MoveTracker
+            self.live.moves=MoveTracker(self.dir/'moves.jsonl',os.getenv('UPSTOX_ACCESS_TOKEN','').strip())
         self.predictor=None
         self.last_sync=0.
         self.last_kronos=None

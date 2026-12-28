@@ -207,6 +207,8 @@ class KotakLive:
         self.max_stops = int(env('KOTAK_MAX_STOPS', '3'))          # stop-losses in a day before entries stop
         self.freeze = int(env('KOTAK_FREEZE_QTY', '1800'))
         self.brokerage = float(env('KOTAK_BROKERAGE', '0'))
+        self.full_upto = float(env('KOTAK_FULL_UPTO', '80000'))    # money up to this is used in full on one alert
+        self.moves = None                                          # move_tracker.py, measuring only
         self.tries, self.fails, self.last_auto = 0, 0, 0.
 
     # ---------- helpers ----------
@@ -252,10 +254,13 @@ class KotakLive:
     def lots_for(self, limit, lot, burst):
         one = limit*lot*1.005+2*self.brokerage*1.18    # one lot with room for charges
         free = self.free()
+        in_use = self.equity()-free
+        total = free+in_use
         account = self.k.funds()                       # never plan beyond what Kotak really shows
         if account > 0 or self.armed:                  # live with an empty account: no order at all
             free = max(0, min(free, account))
-        budget = free if burst else min(free, self.equity()*self.single)
+            total = min(total, account+in_use)         # all the money: free now plus in open trades
+        budget = free if burst or total <= self.full_upto else min(free, total*self.single)
         return int(budget//one) or (1 if free >= one else 0)
 
     def done(self):
@@ -285,6 +290,11 @@ class KotakLive:
     # ---------- entry ----------
     def on_signals(self, signals):
         """Each side is one decision: the option nearest ATM, sized from the fund."""
+        if self.moves and signals:
+            try:
+                self.moves.watch(signals)              # only queues them; takes no time
+            except Exception as exc:
+                print(f'Move tracker: {type(exc).__name__}', flush=True)
         for side in ('CE', 'PE'):
             group = [z for z in signals if z['direction'] == 'UP' and z['side'] == side]
             if group:
@@ -702,9 +712,22 @@ class KotakLive:
             self.after_login(self.k.login(text))
         self.bot.save()
 
+    def moves_out(self):
+        if not self.moves:
+            return
+        while self.moves.messages:
+            self.say(self.moves.messages.popleft())
+        t = self.clock()
+        if t.time() >= dt_time(15, 32) and self.d.get('entry_test') != self.today() and not self.moves.items:
+            self.d['entry_test'] = self.today()
+            text = self.moves.report(self.today())
+            if text:
+                self.say(text, 'entry-test-'+self.today())
+            self.bot.save()
+
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
-        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal):
+        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal, self.moves_out):
             try:
                 part()
             except Exception as exc:
