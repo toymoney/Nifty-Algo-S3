@@ -21,6 +21,16 @@ S3's signal rules are unchanged.
 - Trades above 1,800 quantity are split into several orders.
 - Product is NRML, because MIS is closed by the broker before 3:29. If the server is down at 3:29, close the trade yourself.
 
+## Order-win gap-up short (order_short.py) – separate Rs 1,00,000 fund
+Intraday stock short on Kotak (MIS), from the backtests in toymoney/NseIndia_arvnd_mix.
+- Candidates: NSE "order win" filings made after the last 15:30 close and before 09:15 (read from NSE, with a backup list published by the GitHub order watcher).
+- 09:30 check, using Upstox 5-minute candles: opened +2% to +9.5%; the 09:20 and 09:25 candles each have volume no higher than the 09:15 candle; EQ series at Kotak. Telegram gets SHORT or SKIP with the reason for every stock.
+- Size: fund x 3 (ORDER_SHORT_LEVERAGE), split equally if several qualify, never more than Kotak's free cash allows.
+- Stop-loss order +3% above entry rests at Kotak. At -1% half is bought back and the stop on the rest moves to the entry price. Everything left is bought back at 15:10.
+- Same STOP / START / STATUS commands. After 2 stop-losses in a row: no new order-short trades until START.
+- Fund bar Rs 1,00,000: anything above it is reported for withdrawal the next trading day at 3:31 pm.
+- Orders only with ORDER_SHORT_LIVE='YES' in /etc/nifty-bot.env; otherwise dry run with Telegram reports.
+
 ## Paper rules
 Every alert, 1 lot, at the live ask plus 0.5% slippage, with Rs 20 brokerage per order, STT, GST and exchange charges.
 Same stop, target, 3:29 exit and expiry-day rule. Each stock is checked about every 5 minutes, so short moves are missed.

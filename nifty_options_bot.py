@@ -489,6 +489,9 @@ class Bot:
             self.live=KotakLive(self)
             from move_tracker import MoveTracker
             self.live.moves=MoveTracker(self.dir/'moves.jsonl',os.getenv('UPSTOX_ACCESS_TOKEN','').strip())
+            if os.getenv('ORDER_SHORT_ENABLED')=='true':  # order-win gap-up short, separate fund
+                from order_short import OrderShort
+                self.live.short=OrderShort(self,self.live)
         self.predictor=None
         self.last_sync=0.
         self.telegram_retry=self.channel_retry=0.

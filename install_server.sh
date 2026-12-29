@@ -13,13 +13,13 @@ APT=(apt-get -o DPkg::Lock::Timeout=600 -qq)          # a new server may still b
 python3 -c 'import sys; sys.exit(sys.version_info < (3,10))' || { echo "Python 3.10+ needed. Use Ubuntu 22.04 or 24.04."; exit 1; }
 id niftybot >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin niftybot
 mkdir -p "$APP/tests" "$DATA/state" "$DATA/secrets"
-cp "$SRC"/{nifty_options_bot,s3_algo,kotak_live,move_tracker}.py "$APP/"
-cp "$SRC"/tests/test_{bot,s3_algo,kotak_live,move_tracker}.py "$APP/tests/"
+cp "$SRC"/{nifty_options_bot,s3_algo,kotak_live,move_tracker,order_short}.py "$APP/"
+cp "$SRC"/tests/test_{bot,s3_algo,kotak_live,move_tracker,order_short}.py "$APP/tests/"
 if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 1500000 ] && [ ! -f /swapfile ]; then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap -q /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab || true
 fi
 [ -d "$APP/venv" ] || python3 -m venv "$APP/venv"
-"$APP/venv/bin/pip" -q install --upgrade requests tzdata pyotp 'kotakneoapi>=3.0.13,<3.1'
+"$APP/venv/bin/pip" -q install --upgrade requests tzdata pyotp curl_cffi 'kotakneoapi>=3.0.13,<3.1'
 
 if [ "${1:-}" = --prepare ]; then echo "PREPARED. Now run: sudo bash install_server.sh"; exit 0; fi
 
@@ -76,6 +76,33 @@ NEO_LOG_LEVEL='NOLOG'
 C
   mv "$TMP" "$CONF"; chown root:root "$CONF"; chmod 600 "$CONF"
   printf '\033[H\033[2J\033[3J'; echo "Details saved on this server only. Screen cleared."
+fi
+
+# ---- Order-win gap-up short (order_short.py): added once to an existing settings file ----
+if ! grep -q '^ORDER_SHORT_ENABLED=' "$CONF"; then
+  cat >> "$CONF" <<'C'
+
+# ---- ORDER-WIN GAP-UP SHORT (intraday stock short, its own fund) ----
+# true = the strategy runs (dry run unless ORDER_SHORT_LIVE is YES)
+ORDER_SHORT_ENABLED='true'
+# YES = real Kotak orders for this strategy. Anything else = DRY RUN (no orders, Telegram reports only)
+ORDER_SHORT_LIVE='NO'
+# fund and bar for withdrawals, in rupees
+ORDER_SHORT_FUND='100000'
+# position size = fund x this (split equally when several stocks qualify)
+ORDER_SHORT_LEVERAGE='3'
+# stop-loss above entry (0.03 = 3%), half booked at this fall (0.01 = 1%)
+ORDER_SHORT_STOP='0.03'
+ORDER_SHORT_HALF='0.01'
+# buy back everything left at this time (Kotak closes MIS around 15:15-15:20)
+ORDER_SHORT_EXIT='15:10'
+# opening gap allowed, in %
+ORDER_SHORT_GAP_MIN='2'
+ORDER_SHORT_GAP_MAX='9.5'
+# no new trades after this many stop-losses in a row, until you send START
+ORDER_SHORT_MAX_CONSEC_STOPS='2'
+C
+  echo "Order-short settings added to $CONF (dry run). Set ORDER_SHORT_LIVE='YES' there for real orders."
 fi
 chown -R niftybot:niftybot "$DATA"; chmod 700 "$DATA" "$DATA/secrets"
 

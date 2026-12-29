@@ -115,10 +115,10 @@ class Kotak:
     def orders(self):
         return self.rows(self.c.order_report())
 
-    def net(self, symbol):
+    def net(self, symbol, product=None):
         q = 0
         for p in self.rows(self.c.positions()):
-            if p.get('trdSym') == symbol and p.get('prod') == env('KOTAK_PRODUCT', 'NRML'):
+            if p.get('trdSym') == symbol and p.get('prod') == (product or env('KOTAK_PRODUCT', 'NRML')):
                 q += f(p.get('cfBuyQty'))+f(p.get('flBuyQty'))-f(p.get('cfSellQty'))-f(p.get('flSellQty'))
         return int(q)
 
@@ -178,9 +178,9 @@ class Kotak:
             return 0.
 
     # ---- orders ----
-    def send(self, symbol, side, qty, price, tag, kind='L', trigger='0', validity='IOC'):
+    def send(self, symbol, side, qty, price, tag, kind='L', trigger='0', validity='IOC', segment='nse_fo', product=None):
         """Order number if accepted, '' if clearly refused (self.why has the reason), Unknown otherwise."""
-        r = self.c.place_order(exchange_segment='nse_fo', product=env('KOTAK_PRODUCT', 'NRML'), price=f'{price:.2f}',
+        r = self.c.place_order(exchange_segment=segment, product=product or env('KOTAK_PRODUCT', 'NRML'), price=f'{price:.2f}',
             order_type=kind, quantity=str(int(qty)), validity=validity, trading_symbol=symbol, transaction_type=side,
             trigger_price=trigger if isinstance(trigger, str) else f'{trigger:.2f}', tag=tag)
         self.why = self.reason(r)
@@ -210,6 +210,7 @@ class KotakLive:
         self.full_upto = float(env('KOTAK_FULL_UPTO', '80000'))    # money up to this is used in full on one alert
         self.max_spread = float(env('KOTAK_MAX_SPREAD', '0.03'))   # widest bid-ask gap allowed when buying
         self.moves = None                                          # move_tracker.py, measuring only
+        self.short = None                                          # order_short.py, its own fund
         self.tries, self.fails, self.last_auto = 0, 0, 0.
         self.private, self.replied, self.told = [], set(), set()
 
@@ -723,6 +724,8 @@ class KotakLive:
             self.reply('KOTAK: your message arrived too late and was ignored. Please send it again.', 'late')
         elif text == 'START':
             self.d['halted'] = False
+            if self.short:
+                self.short.start()
             self.reply(f'KOTAK: entries allowed again. Mode: {"LIVE" if self.armed else "DRY RUN"}.')
         elif text == 'MOVES' and self.moves:           # the recorded entry study, only when asked
             self.reply(self.moves.report() or 'No finished price records yet.')
@@ -732,7 +735,8 @@ class KotakLive:
                      f'{"STOPPED" if self.d["halted"] else "active"}\nOpen: {", ".join(r["name"]+" ("+r["status"]+")" for r in rows) or "none"}\n'
                      f'Today: {len(self.done())} closed, Rs {sum(x["net_rs"] for x in self.done()):+.0f}, stop-losses {self.stops_today()} of {self.max_stops}\n'
                      + (f'Money available at Kotak: Rs {self.k.funds():.0f}\n' if self.k.ready else '')
-                     + f'Bar for withdrawals: Rs {self.fund:.0f} (now Rs {self.equity():.0f})')
+                     + f'Bar for withdrawals: Rs {self.fund:.0f} (now Rs {self.equity():.0f})'
+                     + (f'\n{self.short.status_line()}' if self.short else ''))
         elif len(text) == 6 and text.isdigit() and not self.k.ready and self.tries < 3:
             self.after_login(self.k.login(text))
         elif text.isdigit():
@@ -741,7 +745,10 @@ class KotakLive:
 
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
-        for part in (self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal, self.private_out):
+        parts = [self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal]
+        if self.short:
+            parts.append(self.short.step)                     # order-win short: own fund, own errors
+        for part in parts+[self.private_out]:
             try:
                 part()
             except Exception as exc:
