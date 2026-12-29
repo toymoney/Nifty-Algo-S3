@@ -41,7 +41,7 @@ def main(path=STATE, day=None):
     except OSError:
         print('- none finished yet')
     print('\nService:', subprocess.run(['systemctl', 'is-active', 'nifty-bot'], capture_output=True, text=True).stdout.strip())
-    print(subprocess.run("journalctl -u nifty-bot --since "3 days ago" -n 25 --no-pager -o short | cut -c8-170", shell=True, capture_output=True, text=True).stdout)
+    print(subprocess.run("journalctl -u nifty-bot --since yesterday -n 25 --no-pager -o short | cut -c8-170", shell=True, capture_output=True, text=True).stdout)
 
 
 if __name__ == '__main__':
