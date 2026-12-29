@@ -207,6 +207,8 @@ class LiveTests(unittest.TestCase):
     def test_code_with_space_and_ignored_code(self):
         self.live.command('123 456');self.assertIn('already logged in',self.texts())
         self.live.k.forget();self.live.command('123 456');self.assertIn('KOTAK logged in',self.texts())
+    def test_status_shows_real_kotak_money(self):
+        self.srv.cash='60000';self.live.command('STATUS');self.assertIn('Money available at Kotak: Rs 60000\nBar for withdrawals: Rs 13500 (now Rs 13500)',self.texts())
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):

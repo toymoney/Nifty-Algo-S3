@@ -731,7 +731,8 @@ class KotakLive:
             self.reply(f'KOTAK {"LIVE" if self.armed else "DRY RUN"} | logged in: {"yes" if self.k.ready else "NO"} | '
                      f'{"STOPPED" if self.d["halted"] else "active"}\nOpen: {", ".join(r["name"]+" ("+r["status"]+")" for r in rows) or "none"}\n'
                      f'Today: {len(self.done())} closed, Rs {sum(x["net_rs"] for x in self.done()):+.0f}, stop-losses {self.stops_today()} of {self.max_stops}\n'
-                     f'Fund Rs {self.equity():.0f}, free Rs {self.free():.0f}')
+                     + (f'Money available at Kotak: Rs {self.k.funds():.0f}\n' if self.k.ready else '')
+                     + f'Bar for withdrawals: Rs {self.fund:.0f} (now Rs {self.equity():.0f})')
         elif len(text) == 6 and text.isdigit() and not self.k.ready and self.tries < 3:
             self.after_login(self.k.login(text))
         elif text.isdigit():
