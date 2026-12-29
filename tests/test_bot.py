@@ -143,9 +143,20 @@ class Tests(unittest.TestCase):
         self.trade()
         import requests
         with patch.dict('os.environ',{'TELEGRAM_BOT_TOKEN':'secret','TELEGRAM_CHAT_ID':'id'}),patch('requests.post',side_effect=requests.Timeout('secret')):
-            with self.assertRaisesRegex(RuntimeError,'Telegram network'):
-                self.bot.flush()
+            self.bot.flush()  # never raises: a Telegram problem must not stop trading
         self.assertFalse(self.bot.state['outbox'][0]['sent'])
+    def test_refused_channel_falls_back_to_private_chat(self):
+        sent=[]
+        class R:
+            def __init__(s,ok):s.ok,s.status_code=ok,200 if ok else 403
+            def json(s):return {'ok':s.ok}
+        def post(url,json,timeout):sent.append((json['chat_id'],json['text']));return R('/botctl/' in url)
+        self.bot.state['outbox']=[{'id':'old','text':'yesterday','sent':False}];self.bot.emit('n','fresh alert')
+        with patch.dict('os.environ',{'TELEGRAM_BOT_TOKEN':'main','TELEGRAM_CHAT_ID':'ch','TELEGRAM_CONTROL_TOKEN':'ctl','TELEGRAM_CONTROL_ID':'me'}),patch('requests.post',post):
+            self.bot.flush();self.bot.emit('m','second');self.bot.flush()
+        self.assertEqual([x for x in sent if x[0]=='ch'],[('ch','yesterday')])          # the channel is retried only every 5 minutes
+        mine=[x[1] for x in sent if x[0]=='me'];self.assertEqual((mine[0],mine[2]),('fresh alert','second'));self.assertIn('1 older messages were skipped',mine[1]);self.assertEqual(len(mine),3)
+        self.assertTrue(all(x['sent'] for x in self.bot.state['outbox']))
 
 if __name__=='__main__':unittest.main()
 

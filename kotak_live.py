@@ -211,7 +211,7 @@ class KotakLive:
         self.max_spread = float(env('KOTAK_MAX_SPREAD', '0.03'))   # widest bid-ask gap allowed when buying
         self.moves = None                                          # move_tracker.py, measuring only
         self.tries, self.fails, self.last_auto = 0, 0, 0.
-        self.private, self.replied = [], set()
+        self.private, self.replied, self.told = [], set(), set()
 
     # ---------- helpers ----------
     def say(self, text, key=None):
@@ -654,6 +654,7 @@ class KotakLive:
         if env('TELEGRAM_CONTROL_TOKEN') and (not key or key not in self.replied):
             self.replied.add(key)
             self.private.append(text)
+            self.told.add(text)
 
     def private_out(self):
         while self.private:

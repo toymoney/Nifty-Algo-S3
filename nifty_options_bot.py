@@ -491,6 +491,8 @@ class Bot:
             self.live.moves=MoveTracker(self.dir/'moves.jsonl',os.getenv('UPSTOX_ACCESS_TOKEN','').strip())
         self.predictor=None
         self.last_sync=0.
+        self.telegram_retry=self.channel_retry=0.
+        self.channel_told=False
         self.last_kronos=None
         self.executor=ThreadPoolExecutor(max_workers=1)
         self.pending_forecast=None
@@ -518,7 +520,7 @@ class Bot:
 
     def emit(self, event_id, message):
         if not any(x['id']==event_id for x in self.state['outbox']):
-            self.state['outbox'].append({'id':event_id,'text':message,'sent':False})
+            self.state['outbox'].append({'id':event_id,'text':message,'sent':False,'at':round(time.time())})
             self.save()
 
     def flush(self):
@@ -526,20 +528,41 @@ class Bot:
         chat=os.getenv('TELEGRAM_CHAT_ID','')
         if not token or not chat:
             raise RuntimeError('Missing TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID secrets')
+        # A Telegram problem must never stop scanning or trading: nothing below raises.
+        def post(token,chat,text):
+            try:
+                r=requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
+                    json={'chat_id':chat,'text':text,'disable_web_page_preview':True},timeout=8)
+                return bool(r.ok and r.json().get('ok')),f'HTTP {r.status_code}'
+            except (requests.RequestException, ValueError) as exc:
+                # Do not print exception URLs: Telegram embeds the secret in its URL.
+                return False,type(exc).__name__
+        if time.monotonic()<self.telegram_retry:
+            return
+        control=os.getenv('TELEGRAM_CONTROL_TOKEN',''),os.getenv('TELEGRAM_CONTROL_ID','')
+        dropped=0
         for item in self.state['outbox']:
             if item['sent']:
                 continue
-            try:
-                r=requests.post(f'https://api.telegram.org/bot{token}/sendMessage',
-                    json={'chat_id':chat,'text':item['text'], 'disable_web_page_preview':True},timeout=20)
-                body=r.json()
-                if not r.ok or not body.get('ok'):
-                    raise RuntimeError(f'Telegram rejected message (HTTP {r.status_code})')
-            except (requests.RequestException, ValueError):
-                # Do not print exception URLs: Telegram embeds the secret in its URL.
-                raise RuntimeError('Telegram network/response error; message retained for retry') from None
+            ok,why=(False,'') if time.monotonic()<self.channel_retry else post(token,chat,item['text'])
+            if not ok:
+                if why:
+                    print(f'Telegram channel message failed ({why})',flush=True)
+                    self.channel_retry=time.monotonic()+300
+                if not all(control):
+                    self.telegram_retry=time.monotonic()+60
+                    break
+                if time.time()-item.get('at',0)>1800:
+                    dropped+=1  # too old to be useful
+                elif not (self.live and item['text'] in self.live.told):  # already answered privately
+                    if not post(*control,item['text'])[0]:
+                        self.telegram_retry=time.monotonic()+60
+                        break
             item['sent']=True
             self.save()
+        if self.channel_retry>time.monotonic() and all(control) and not self.channel_told:
+            self.channel_told=post(*control,'Telegram refuses the bot in your channel. Make it an admin there again. Until then its messages come here.'
+                +(f' {dropped} older messages were skipped.' if dropped else ''))[0]
 
     def diagnostic(self, day, key, message):
         day.setdefault('diagnostics',{})[key]=message
