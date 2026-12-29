@@ -20,7 +20,8 @@ def main(path=STATE, day=None):
     for z in s['trades']:
         if z['day'] == day and z['strategy'] == 'S3' and z['direction'] == 'UP' and not z['shadow']:
             groups.setdefault((z['entered'][11:19], z['side']), []).append(z)
-    print('\nS3 buy alerts:', len(groups) or 'none')
+    down = sum(z['day'] == day and z['strategy'] == 'S3' and z['direction'] != 'UP' and not z['shadow'] for z in s['trades'])
+    print('\nS3 DOWN alerts (never bought):', down, '\nS3 buy alerts:', len(groups) or 'none')
     for (at, side), zs in groups.items():
         z = min(zs, key=lambda x: abs(x['strike']-x['features_snapshot']['spot']))
         print(f"{at} {z['strike']:g} {side} ask {z['features_snapshot']['market']['ask_price']} ({len(zs)} together)")
@@ -32,6 +33,11 @@ def main(path=STATE, day=None):
     for r in k.get('rows', []):
         if r['day'] == day:
             print('-', r.get('at', '')[11:19], r['name'], r['status'], 'qty', r['qty'], 'limit', r['limit'], 'fill', r.get('fill'), '|', r.get('reason', ''))
+    print('\nFaults noted by the bot:', json.dumps((s.get('days', {}).get(day) or {}).get('diagnostics') or 'none')[:900])
+    print('\nLast Kotak messages:')
+    for x in [x for x in s.get('outbox', []) if 'KOTAK' in x['text'] and 'logged in: ' not in x['text']][-12:]:
+        when = datetime.fromtimestamp(x['at'], ZoneInfo('Asia/Kolkata')).strftime('%d %b %H:%M') if x.get('at') else 'earlier'
+        print('-', when, '|', x['text'].replace('\n', ' / ')[:230])
     print('\nPrice moves:')
     try:
         for line in open(path.replace('state.json', 'moves.jsonl')):

@@ -1099,7 +1099,9 @@ class Bot:
             try:
                 self.live.on_signals(new)
             except Exception as exc:
-                self.diagnostic(day,'Kotak',f'Live entry check failed ({type(exc).__name__})')
+                self.diagnostic(day,'Kotak',f'{t:%H:%M} live entry check failed ({type(exc).__name__})')
+                print(f'{t:%H:%M} live entry check failed: {type(exc).__name__}',flush=True)
+                self.emit('live-fault-'+stamp(t),f'KOTAK: an S3 alert at {t:%H:%M} was NOT traded because of a fault ({type(exc).__name__}).')
         try:
             if not (self.live and self.live.armed):  # real trades replace the paper ones
                 self.algo.on_signals(new)
