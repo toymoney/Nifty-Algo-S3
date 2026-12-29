@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 STATE = '/var/lib/nifty-bot/state/state.json'
 
 
-def main(path=STATE, day=None):
+def main(path=STATE, day=None, short=False):
     s = json.load(open(path))
     k = s.get('kotak_live', {})
     today = datetime.now(ZoneInfo('Asia/Kolkata')).date().isoformat()
@@ -25,6 +25,12 @@ def main(path=STATE, day=None):
     for (at, side), zs in groups.items():
         z = min(zs, key=lambda x: abs(x['strike']-x['features_snapshot']['spot']))
         print(f"{at} {z['strike']:g} {side} ask {z['features_snapshot']['market']['ask_price']} ({len(zs)} together)")
+    print('\nEvery S3 alert (each option alerts once a day):')
+    for z in s['trades']:
+        if z['day'] == day and z['strategy'] == 'S3' and not z['shadow']:
+            print('-', z['entered'][11:19], z['direction'], f"{z['strike']:g}", z['side'], z['features_snapshot']['market'].get('ask_price'))
+    if short:
+        return
     print('\nNot taken:')
     for x in k.get('skipped', []):
         if x[0] == day:
@@ -51,4 +57,5 @@ def main(path=STATE, day=None):
 
 
 if __name__ == '__main__':
-    main(day=sys.argv[1] if len(sys.argv) > 1 else None)
+    args = [x for x in sys.argv[1:] if x != 'alerts']
+    main(day=args[0] if args else None, short='alerts' in sys.argv)
