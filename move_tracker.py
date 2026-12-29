@@ -3,7 +3,7 @@ order and never changes one. It runs in its own thread with its own connection, 
 failed quote here cannot delay a real trade. Results go to moves.jsonl; no Telegram alerts.
 
 For every alert it answers: how far had the price moved at the first look, and would a wider
-limit (1, 2, 3, 5%) or checking for longer (once, 10 s, 60 s) have got in, and how did it end?
+limit (0 = the alert price itself, 1, 2, 3, 5%) or waiting longer (once, 10 s, 60 s, 5 or 15 min) have got in, and how did it end?
 """
 from collections import deque
 from datetime import datetime
@@ -16,9 +16,9 @@ import requests
 
 from s3_algo import IST, LOT, MAX_QUOTE_AGE, MIN_EDGE, SQUARE_OFF, STOP_PCT, charges, entries_open, must_exit
 
-LIMITS = (1, 2, 3, 5)                    # % above the alert price
-WATCH = ((0, 'one look'), (10, '10 sec'), (60, '60 sec'))
-MARKS = (5, 10, 30, 60, 300)             # seconds after the alert
+LIMITS = (0, 1, 2, 3, 5)                    # % above the alert price
+WATCH = ((0, 'one look'), (10, '10 sec'), (60, '60 sec'), (300, '5 min'), (900, '15 min'))
+MARKS = (5, 10, 30, 60, 300, 900)             # seconds after the alert
 
 
 class MoveTracker:
@@ -121,7 +121,7 @@ class MoveTracker:
                     if (limit not in x['entries'] and age <= MAX_QUOTE_AGE and ask <= x['alert']*(1+limit/100)
                             and x['target']/ask-1 >= MIN_EDGE):
                         x['entries'][limit] = dict(price=ask, sec=round(sec, 1), look=x['looks'])
-        if over or (sec > 300 and all('exit' in e for e in x['entries'].values())):
+        if over or (sec > WATCH[-1][0] and all('exit' in e for e in x['entries'].values())):
             self.items.remove(x)
             row = {k: v for k, v in x.items() if k != 't0'}
             with self.path.open('a') as f:

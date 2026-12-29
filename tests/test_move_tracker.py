@@ -25,7 +25,7 @@ class MoveTests(unittest.TestCase):
         self.assertEqual((x['first']['pct'],x['moves']),(3.2,{5:2.6,10:1.5,30:.5,60:4.0}))
         self.assertEqual({k:(e['price'],e['look']) for k,e in x['entries'].items()},{1:(100.5,4),2:(101.5,3),3:(102.6,2),5:(103.2,1)})
         self.at(200,92.6)                                             # bid 92.1: only the 103.20 entry is stopped (92.88)
-        self.at(301,121);self.assertEqual(self.m.items,[])
+        self.at(301,121);self.at(901,121);self.assertEqual(self.m.items,[])
         r=self.m.report();self.assertIn('1 alerts',r);self.assertIn('5%, one look: 1 in, 0 target, 1 SL',r)
         self.assertIn('2%, one look: 0 in\n',r);self.assertIn('2%, 10 sec: 0 in\n',r);self.assertIn('2%, 60 sec: 1 in, 1 target, 0 SL',r)
         self.assertIn('already above 2%: 1 of 1',r)
