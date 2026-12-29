@@ -14,7 +14,7 @@ import time
 
 import requests
 
-from s3_algo import IST, LOT, MAX_QUOTE_AGE, MIN_EDGE, SQUARE_OFF, STOP_PCT, charges, entries_open
+from s3_algo import IST, LOT, MAX_QUOTE_AGE, MIN_EDGE, SQUARE_OFF, STOP_PCT, charges, entries_open, must_exit
 
 LIMITS = (1, 2, 3, 5)                    # % above the alert price
 WATCH = ((0, 'one look'), (10, '10 sec'), (60, '60 sec'))
@@ -42,7 +42,7 @@ class MoveTracker:
                 continue
             best = min(group, key=lambda x: abs(x['strike']-x['features_snapshot']['spot']))
             for z in group:
-                self.new.append(dict(day=t.date().isoformat(), at=t.strftime('%H:%M:%S'), key=z['key'],
+                self.new.append(dict(day=t.date().isoformat(), at=t.strftime('%H:%M:%S'), key=z['key'], expiry=z['expiry'],
                     name=f'Nifty {z["strike"]:g} {z["side"]}', alert=float(z['features_snapshot']['market']['ask_price']),
                     target=float(z['target']), chosen=z is best, together=len(group), t0=self.mono(), looks=0,
                     first=None, moves={}, entries={}, lowest=None))
@@ -96,7 +96,7 @@ class MoveTracker:
         return 1 if youngest < 30 else 3 if youngest < 300 else 10
 
     def update(self, x, q, sec, t):
-        over = t.time() >= SQUARE_OFF or t.date().isoformat() != x['day']
+        over = must_exit(t, x['expiry']) or t.date().isoformat() != x['day']
         bid, ask, age = q or (0, 0, float('inf'))
         if q:
             x['looks'] += 1

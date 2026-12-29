@@ -51,6 +51,8 @@ KOTAK_TOTP_SECRET=''
 KOTAK_FUND='100000'
 # money up to this amount: one alert may use all of it. Above it: the share below
 KOTAK_FULL_UPTO='80000'
+# widest bid-ask spread allowed when buying (0.03 = 3%)
+KOTAK_MAX_SPREAD='0.03'
 # share of the money for a normal alert (0.5 = half)
 KOTAK_SINGLE_SHARE='0.5'
 # this many same-side alerts together = burst: nearest ATM with all free money

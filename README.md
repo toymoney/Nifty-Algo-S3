@@ -16,7 +16,8 @@ S3's signal rules are unchanged.
 - New alert while a trade is open: taken with leftover money. Skipped if 1 lot does not fit.
 - Entry is a limit order at most 2% above the signal price; if the price has gone, you get a "not taken" message.
 - Exit: S3 target, 10% stop-loss order at Kotak, or 3:29 pm.
-- No new trades after 3 stop-losses in a day, or after 2:30 pm on expiry day.
+- No new trades after 3 stop-losses in a day, or from 2 pm on expiry day. On expiry day open trades are sold from 2:44 pm, to be out by 2:45.
+- No buy when the bid-ask spread is above 3%.
 - Trades above 1,800 quantity are split into several orders.
 - Product is NRML, because MIS is closed by the broker before 3:29. If the server is down at 3:29, close the trade yourself.
 

@@ -22,7 +22,8 @@ MAX_QUOTE_AGE = float(os.getenv('S3A_MAX_QUOTE_AGE', '5'))
 MAX_LOSSES = int(os.getenv('S3A_MAX_LOSSES', '2'))       # per day
 POLL = float(os.getenv('S3A_POLL', '3'))
 SQUARE_OFF = dt_time(15, 29)
-EXPIRY_LAST_ENTRY = dt_time(14, 30)                      # expiry day: no new trade after this
+EXPIRY_LAST_ENTRY = dt_time(14, 0)                       # expiry day: no alert or new trade from here on
+EXPIRY_SQUARE_OFF = dt_time(14, 44)                      # expiry day: start selling here, to be out by 2:45
 
 NEED_FILLS, NEED_DAYS = 30, 10
 
@@ -36,7 +37,11 @@ def costs(buy, sell, qty, brokerage=20., exchange_rate=.0003553):
 
 
 def entries_open(t, expiry):
-    return t.date().isoformat() != expiry or t.time() <= EXPIRY_LAST_ENTRY
+    return t.date().isoformat() != expiry or t.time() < EXPIRY_LAST_ENTRY
+
+
+def must_exit(t, expiry):
+    return t.time() >= (EXPIRY_SQUARE_OFF if t.date().isoformat() == expiry else SQUARE_OFF)
 
 
 def charges(buy, sell, lot=LOT, brokerage=20.):
@@ -83,7 +88,7 @@ class S3Algo:
         z = min(buys, key=lambda x: abs(x['strike']-x['features_snapshot']['spot']))
         signal_ask = float(z['features_snapshot']['market']['ask_price'])
         limit = signal_ask*(1+MAX_SLIP)
-        row = dict(id=hashlib.sha256(('S3A'+z['id']).encode()).hexdigest()[:12], day=z['day'], key=z['key'],
+        row = dict(id=hashlib.sha256(('S3A'+z['id']).encode()).hexdigest()[:12], day=z['day'], key=z['key'], expiry=z['expiry'],
                    strike=z['strike'], side=z['side'], signal_at=z['entered'], signal_ask=signal_ask,
                    target=z['target'], status='MISSED')
         first = self.quote(z['key'])
@@ -134,7 +139,7 @@ class S3Algo:
             self.close(r, 'TARGET', r['target'], t)     # resting limit order
         elif bid <= r['stop']:
             self.close(r, 'STOP', bid, t)               # real bid, so gaps hurt
-        elif t.time() >= SQUARE_OFF:
+        elif must_exit(t, r.get('expiry')):
             self.close(r, 'SQUARE_OFF', bid, t)
 
     def close(self, r, status, price, t):

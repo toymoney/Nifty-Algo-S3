@@ -15,7 +15,7 @@ import uuid
 
 import requests
 
-from s3_algo import IST, MAX_QUOTE_AGE, MAX_SLIP, MIN_EDGE, SQUARE_OFF, STOP_PCT, costs, entries_open
+from s3_algo import IST, MAX_QUOTE_AGE, MAX_SLIP, MIN_EDGE, SQUARE_OFF, STOP_PCT, costs, entries_open, must_exit
 
 ENDED = ('complete', 'rejected', 'cancelled', 'canceled')
 NSE_EPOCH = 315511200        # documented Kotak offset for nse_fo lExpiryDate
@@ -208,6 +208,7 @@ class KotakLive:
         self.freeze = int(env('KOTAK_FREEZE_QTY', '1800'))
         self.brokerage = float(env('KOTAK_BROKERAGE', '0'))
         self.full_upto = float(env('KOTAK_FULL_UPTO', '80000'))    # money up to this is used in full on one alert
+        self.max_spread = float(env('KOTAK_MAX_SPREAD', '0.03'))   # widest bid-ask gap allowed when buying
         self.moves = None                                          # move_tracker.py, measuring only
         self.tries, self.fails, self.last_auto = 0, 0, 0.
         self.private, self.replied = [], set()
@@ -309,7 +310,7 @@ class KotakLive:
         name = f'Nifty {z["strike"]:g} {z["side"]}'
         t = self.clock()
         if not entries_open(t, z['expiry']):
-            return self.skip(name, 'expiry day, after 2:30 pm')
+            return self.skip(name, 'expiry day, after 2 pm')
         if t.time() >= SQUARE_OFF:
             return
         if self.d['halted']:
@@ -324,6 +325,9 @@ class KotakLive:
             return self.skip(name, 'no fresh live price')
         if q['ask'] > limit:
             return self.skip(name, f'price already moved to {q["ask"]:.2f}, above the limit {limit:.2f}')
+        spread = (q['ask']-q['bid'])/((q['ask']+q['bid'])/2)
+        if spread > self.max_spread:
+            return self.skip(name, f'spread too wide: bid {q["bid"]:.2f}, ask {q["ask"]:.2f} ({spread*100:.1f}%, limit {self.max_spread*100:g}%)')
         try:
             self.k.orders()                            # proves the session is still alive
         except Unknown as exc:
@@ -348,7 +352,7 @@ class KotakLive:
         while lots > 0:
             n = min(lots, per_order)
             lots -= n
-            r = dict(tag='S3'+uuid.uuid4().hex[:14], group=group, day=self.today(), name=name, key=z['key'], qty=n*c['lot'], limit=limit,
+            r = dict(tag='S3'+uuid.uuid4().hex[:14], group=group, day=self.today(), name=name, key=z['key'], expiry=z['expiry'], qty=n*c['lot'], limit=limit,
                      signal_ask=float(z['features_snapshot']['market']['ask_price']),
                      target=tick(z['target']), at=self.clock().isoformat(), status='ENTERING', sold=0, proceeds=0., orders=1, **c)
             if not self.buy(r) or self.d['halted']:
@@ -465,7 +469,7 @@ class KotakLive:
             return
         if not r.get('exiting'):
             bid = self.price(r)
-            if self.clock().time() >= SQUARE_OFF:
+            if must_exit(self.clock(), r.get('expiry')):
                 r['exiting'] = 'SQUARE_OFF'
             elif bid and bid >= r['target']:
                 r['exiting'] = 'TARGET'
@@ -624,7 +628,7 @@ class KotakLive:
         lines = [f'NIFTY LIVE SUMMARY | {self.today()}'+('' if self.armed else ' | DRY RUN, no real orders')]
         for r in rows:
             lines.append(f'{r["name"]}: {r["status"]}, {r["qty"]} qty'+(f', {r["fill"]:.2f} -> {r["exit"]:.2f}, Rs {r["net_rs"]:+.0f}' if 'exit' in r else ''))
-        lines += [f'\nTargets {n("TARGET")}, stop-losses {n("STOP")}, 3:29 exits {n("SQUARE_OFF")}, not taken {len(skipped)}',
+        lines += [f'\nTargets {n("TARGET")}, stop-losses {n("STOP")}, time exits {n("SQUARE_OFF")}, not taken {len(skipped)}',
                   f'Before charges: Rs {sum(r["gross_rs"] for r in done):+.0f}',
                   f'Brokerage {total("brokerage"):.0f} | STT {total("stt"):.0f} | GST {total("gst"):.0f} | Exchange, SEBI, stamp {total("exchange")+total("sebi")+total("stamp"):.0f}',
                   f'Entry slippage (already inside the prices): Rs {slip:+.0f}',

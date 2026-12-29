@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from s3_algo import S3Algo
+from s3_algo import S3Algo, entries_open
 
 IST = ZoneInfo('Asia/Kolkata')
 INDEX = 'NSE_INDEX|Nifty 50'
@@ -1034,8 +1034,9 @@ class Bot:
         self.save()
 
     def tick(self,t):
-        if self.live and dt_time(15,28)<=t.time()<=dt_time(15,30):
-            return  # nothing slow may delay the 15:29 exit
+        expiring=self.state['days'].get(t.date().isoformat(),{}).get('expiry')==t.date().isoformat()
+        if self.live and (dt_time(15,28)<=t.time()<=dt_time(15,30) or expiring and dt_time(14,43)<=t.time()<=dt_time(14,46)):
+            return  # nothing slow may delay the timed exit
         # Recover previous interrupted sessions using historical option candles.
         for date, old in sorted(self.state['days'].items()):
             if date < t.date().isoformat() and not old.get('reported'):
@@ -1067,7 +1068,8 @@ class Bot:
         self.opening_strategy(day,chain,t)
         # Slow model inference is after monitoring and opening alerts; send those first.
         self.flush()
-        self.valuation_strategy(day,chain,t)
+        if entries_open(t,day['expiry']):  # expiry day: no S3 alerts from 2 pm
+            self.valuation_strategy(day,chain,t)
         # Re-quote and paper-fill before Telegram: every second counts for S3.
         new=[z for z in self.state['trades'] if z['strategy']=='S3' and z['entered']==stamp(t)]
         if self.live:

@@ -18,7 +18,7 @@ import time
 import requests
 
 from nifty_options_bot import API, FAIR_GAP, IST, bs, liquid, num, peer_iv
-from s3_algo import EXPIRY_LAST_ENTRY, MAX_SLIP, MIN_EDGE, SQUARE_OFF, STOP_PCT, costs, entries_open
+from s3_algo import EXPIRY_LAST_ENTRY, MAX_SLIP, MIN_EDGE, SQUARE_OFF, STOP_PCT, costs, entries_open, must_exit
 
 SLIPPAGE = float(os.getenv('PAPER_SLIPPAGE_PCT', '0.5'))/100      # added to every buy and every sell
 BROKERAGE = float(os.getenv('PAPER_BROKERAGE', '20'))             # rupees per order
@@ -174,7 +174,7 @@ class Markets:
         for c in new:
             bid, ask = q.get(c['key'], (0, 0))
             signal = num(c['market']['ask_price'])
-            r = dict(day=day, market=u['market'], key=c['key'], name=f'{u["name"]} {c["strike"]:g} {c["side"]}', signal=signal, target=c['target'])
+            r = dict(day=day, expiry=u['expiry'], market=u['market'], key=c['key'], name=f'{u["name"]} {c["strike"]:g} {c["side"]}', signal=signal, target=c['target'])
             lot = u['lots'].get(c['key'], 0)
             limit = min(signal*(1+MAX_SLIP), c['target']/(1+MIN_EDGE))
             if not lot or bid <= 0 or ask <= 0 or ask > limit:
@@ -207,7 +207,7 @@ class Markets:
                 self.close(r, 'TARGET', r['target'], t)
             elif bid <= r['stop']:
                 self.close(r, 'STOP', bid, t)
-            elif t.time() >= SQUARE_OFF:
+            elif must_exit(t, r.get('expiry')):
                 self.close(r, 'TIME', bid, t)
         self.save()
 
@@ -237,7 +237,7 @@ class Markets:
             total = lambda k: sum(r['costs'][k] for r in done)
             lines.append(f'\n{m}: {len(done)+len(stuck)} trades, {len(missed)} missed')
             if done:
-                lines += [f'Target {n("TARGET")} | SL {n("STOP")} | 3:29 exit {n("TIME")}',
+                lines += [f'Target {n("TARGET")} | SL {n("STOP")} | time exit {n("TIME")}',
                           f'Before costs Rs {sum(r["gross"] for r in done):+.0f} | slippage {sum(r["slip"] for r in done):.0f} | brokerage {total("brokerage"):.0f} | '
                           f'STT {total("stt"):.0f} | GST {total("gst"):.0f} | other {total("exchange")+total("sebi")+total("stamp"):.0f}',
                           f'Net today Rs {sum(r["net"] for r in done):+.0f}',

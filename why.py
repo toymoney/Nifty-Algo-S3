@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Why was (or wasn't) each S3 alert traded today? Read-only; prints no secrets."""
+"""Why was (or wasn't) each S3 alert traded on its latest day? Read-only; prints no secrets."""
 import json
 import subprocess
+import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 STATE = '/var/lib/nifty-bot/state/state.json'
 
 
-def main(path=STATE):
+def main(path=STATE, day=None):
     s = json.load(open(path))
-    day = datetime.now(ZoneInfo('Asia/Kolkata')).date().isoformat()
     k = s.get('kotak_live', {})
+    today = datetime.now(ZoneInfo('Asia/Kolkata')).date().isoformat()
+    days = [z['day'] for z in s['trades']]+[x[0] for x in k.get('skipped', [])]
+    day = day or max(days, default=today)              # the latest day with anything on it
     print('Day', day, '| STOP is', 'ON' if k.get('halted') else 'off')
     groups = {}
     for z in s['trades']:
@@ -38,8 +41,8 @@ def main(path=STATE):
     except OSError:
         print('- none finished yet')
     print('\nService:', subprocess.run(['systemctl', 'is-active', 'nifty-bot'], capture_output=True, text=True).stdout.strip())
-    print(subprocess.run("journalctl -u nifty-bot --since today -n 12 --no-pager -o short | cut -c8-170", shell=True, capture_output=True, text=True).stdout)
+    print(subprocess.run("journalctl -u nifty-bot --since "3 days ago" -n 25 --no-pager -o short | cut -c8-170", shell=True, capture_output=True, text=True).stdout)
 
 
 if __name__ == '__main__':
-    main()
+    main(day=sys.argv[1] if len(sys.argv) > 1 else None)

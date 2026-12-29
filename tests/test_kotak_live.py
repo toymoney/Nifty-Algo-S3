@@ -127,10 +127,24 @@ class LiveTests(unittest.TestCase):
         r=self.buy();self.now=self.now.replace(hour=15,minute=28,second=59);self.go();self.assertEqual(r['status'],'OPEN')
         self.now=self.now.replace(hour=15,minute=29,second=0);self.go();self.assertEqual((r['status'],self.srv.net),('SQUARE_OFF',0))
         self.live.on_signals(self.sig());self.assertEqual(len(self.live.d['rows']),1)
+    def test_expiry_day_exit_by_245(self):
+        self.now=datetime(2026,12,29,13,59,59,tzinfo=IST);self.assertEqual(self.live.k.login('123456'),'');self.live.on_signals([dict(self.sig()[0],day='2026-12-29')])
+        r=self.live.d['rows'][-1];self.assertEqual(r['status'],'OPEN')
+        self.now=self.now.replace(hour=14,minute=43);self.go();self.assertEqual(r['status'],'OPEN')
+        self.now=self.now.replace(minute=44,second=0);self.go();self.assertEqual((r['status'],self.srv.net),('SQUARE_OFF',0))
+    def test_wide_spread_is_not_bought(self):
+        self.srv.bid=97.;self.srv.ask=100.5;self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('spread too wide: bid 97.00, ask 100.50 (3.5%, limit 3%)',self.texts())
     def test_expiry_day_cutoff(self):
-        self.now=datetime(2026,12,29,14,31,tzinfo=IST);self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('expiry day',self.texts())
-        self.now=datetime(2026,12,29,14,29,tzinfo=IST);r=self.buy();self.assertEqual(r['status'],'OPEN')
-        self.now=datetime(2026,12,29,14,45,tzinfo=IST);self.go();self.assertEqual(r['status'],'OPEN')
+        self.now=datetime(2026,12,29,14,0,tzinfo=IST);self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('expiry day, after 2 pm',self.texts())
+    def test_no_s3_scan_from_2pm_on_expiry_day(self):
+        ran=[];b=self.bot;none=lambda *a,**k:None
+        b.prepare=lambda t:b.state['days'].setdefault(t.date().isoformat(),{'date':t.date().isoformat(),'expiry':'2026-12-29','diagnostics':{}})
+        b.api=type('A',(),{'chain':lambda s,e:[1]})();b.fresh=lambda *a:True
+        for n in('monitor','opening_strategy','flush','learning_strategy','s4_strategy'):setattr(b,n,none)
+        b.valuation_strategy=lambda d,c,t:ran.append(t.strftime('%d %H:%M'));b.live=self.live
+        for d,h,m in((28,14,5),(29,13,59),(29,14,0),(29,14,44),(29,15,10)):
+            b.tick(datetime(2026,12,d,h,m,tzinfo=IST))
+        self.assertEqual(ran,['28 14:05','29 13:59'])
     def test_empty_account_sends_no_order(self):
         for cash in ('0','-25.5'):
             self.srv.cash=cash;self.live.on_signals(self.sig())
