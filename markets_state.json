@@ -40,9 +40,30 @@
    "trades": 0,
    "net": 0,
    "need": 129046.5
+  },
+  {
+   "day": "2026-12-30",
+   "market": "SENSEX",
+   "trades": 0,
+   "net": 0,
+   "need": 0.0
+  },
+  {
+   "day": "2026-12-30",
+   "market": "BANKNIFTY",
+   "trades": 0,
+   "net": 0,
+   "need": 0.0
+  },
+  {
+   "day": "2026-12-30",
+   "market": "STOCKS",
+   "trades": 0,
+   "net": 0,
+   "need": 0.0
   }
  ],
- "sent": "2026-12-29",
+ "sent": "2026-12-30",
  "started": "2026-12-28",
- "traded_on": "2026-12-29"
+ "traded_on": "2026-12-30"
 }
