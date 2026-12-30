@@ -492,6 +492,9 @@ class Bot:
             if os.getenv('ORDER_SHORT_ENABLED')=='true':  # order-win gap-up short, separate fund
                 from order_short import OrderShort
                 self.live.short=OrderShort(self,self.live)
+            if os.getenv('UC_LONG_ENABLED')=='true':  # S1 'BUY X for UC' before 09:25: intraday long with all free cash
+                from uc_long import UcLong
+                self.live.uc=UcLong(self,self.live)
         self.predictor=None
         self.last_sync=0.
         self.telegram_retry=self.channel_retry=0.

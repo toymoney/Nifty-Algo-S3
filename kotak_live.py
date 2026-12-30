@@ -211,6 +211,7 @@ class KotakLive:
         self.max_spread = float(env('KOTAK_MAX_SPREAD', '0.03'))   # widest bid-ask gap allowed when buying
         self.moves = None                                          # move_tracker.py, measuring only
         self.short = None                                          # order_short.py, its own fund
+        self.uc = None                                             # uc_long.py, S1 UC buy before 09:25
         self.tries, self.fails, self.last_auto = 0, 0, 0.
         self.private, self.replied, self.told = [], set(), set()
 
@@ -726,6 +727,8 @@ class KotakLive:
             self.d['halted'] = False
             if self.short:
                 self.short.start()
+            if self.uc:
+                self.uc.start()
             self.reply(f'KOTAK: entries allowed again. Mode: {"LIVE" if self.armed else "DRY RUN"}.')
         elif text == 'MOVES' and self.moves:           # the recorded entry study, only when asked
             self.reply(self.moves.report() or 'No finished price records yet.')
@@ -736,7 +739,8 @@ class KotakLive:
                      f'Today: {len(self.done())} closed, Rs {sum(x["net_rs"] for x in self.done()):+.0f}, stop-losses {self.stops_today()} of {self.max_stops}\n'
                      + (f'Money available at Kotak: Rs {self.k.funds():.0f}\n' if self.k.ready else '')
                      + f'Bar for withdrawals: Rs {self.fund:.0f} (now Rs {self.equity():.0f})'
-                     + (f'\n{self.short.status_line()}' if self.short else ''))
+                     + (f'\n{self.short.status_line()}' if self.short else '')
+                     + (f'\n{self.uc.status_line()}' if self.uc else ''))
         elif len(text) == 6 and text.isdigit() and not self.k.ready and self.tries < 3:
             self.after_login(self.k.login(text))
         elif text.isdigit():
@@ -746,6 +750,8 @@ class KotakLive:
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
         parts = [self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal]
+        if self.uc:
+            parts.insert(0, self.uc.step)                     # UC buy: first, it is the time-critical one
         if self.short:
             parts.append(self.short.step)                     # order-win short: own fund, own errors
         for part in parts+[self.private_out]:

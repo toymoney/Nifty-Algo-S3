@@ -13,8 +13,8 @@ APT=(apt-get -o DPkg::Lock::Timeout=600 -qq)          # a new server may still b
 python3 -c 'import sys; sys.exit(sys.version_info < (3,10))' || { echo "Python 3.10+ needed. Use Ubuntu 22.04 or 24.04."; exit 1; }
 id niftybot >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin niftybot
 mkdir -p "$APP/tests" "$DATA/state" "$DATA/secrets"
-cp "$SRC"/{nifty_options_bot,s3_algo,kotak_live,move_tracker,order_short}.py "$APP/"
-cp "$SRC"/tests/test_{bot,s3_algo,kotak_live,move_tracker,order_short}.py "$APP/tests/"
+cp "$SRC"/{nifty_options_bot,s3_algo,kotak_live,move_tracker,order_short,uc_long}.py "$APP/"
+cp "$SRC"/tests/test_{bot,s3_algo,kotak_live,move_tracker,order_short,uc_long}.py "$APP/tests/"
 if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 1500000 ] && [ ! -f /swapfile ]; then
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap -q /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab || true
 fi
@@ -103,6 +103,27 @@ ORDER_SHORT_GAP_MAX='9.5'
 ORDER_SHORT_MAX_CONSEC_STOPS='2'
 C
   echo "Order-short settings added to $CONF (dry run). Set ORDER_SHORT_LIVE='YES' there for real orders."
+fi
+# ---- UC buy (uc_long.py): added once to an existing settings file ----
+if ! grep -q '^UC_LONG_ENABLED=' "$CONF"; then
+  cat >> "$CONF" <<'C'
+
+# ---- UC BUY (S1 'BUY X for UC' alert before 09:25, intraday long) ----
+# true = the strategy runs
+UC_LONG_ENABLED='true'
+# YES = real Kotak orders. Anything else = DRY RUN (no orders, Telegram reports only)
+UC_LONG_LIVE='YES'
+# MIS margin multiple on ALL free cash at Kotak; if Kotak refuses, the same buy again as CNC with the free cash only
+UC_LONG_LEVERAGE='5'
+# target +5%, stop-loss -3% (an SL order rests at Kotak), pay at most 1% above the alert price
+UC_LONG_TARGET='0.05'
+UC_LONG_STOP='0.03'
+UC_LONG_MAX_ABOVE='0.01'
+# only alerts before this time; everything left is sold at UC_LONG_EXIT (intraday only)
+UC_LONG_CUTOFF='09:25'
+UC_LONG_EXIT='15:10'
+C
+  echo "UC buy settings added to $CONF (LIVE). Set UC_LONG_LIVE='NO' there for a dry run."
 fi
 chown -R niftybot:niftybot "$DATA"; chmod 700 "$DATA" "$DATA/secrets"
 
