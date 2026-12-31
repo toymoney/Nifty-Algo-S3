@@ -19,7 +19,7 @@ if [ "$(awk '/MemTotal/{print $2}' /proc/meminfo)" -lt 1500000 ] && [ ! -f /swap
   fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap -q /swapfile && swapon /swapfile && echo "/swapfile none swap sw 0 0" >> /etc/fstab || true
 fi
 [ -d "$APP/venv" ] || python3 -m venv "$APP/venv"
-"$APP/venv/bin/pip" -q install --upgrade requests tzdata pyotp curl_cffi 'kotakneoapi>=3.0.13,<3.1'
+"$APP/venv/bin/pip" -q install --upgrade requests tzdata pyotp curl_cffi 'kotakneoapi==3.0.13'   # tested with real orders; 3.0.15 changed its internals
 
 if [ "${1:-}" = --prepare ]; then echo "PREPARED. Now run: sudo bash install_server.sh"; exit 0; fi
 
@@ -51,6 +51,9 @@ KOTAK_TOTP_SECRET=''
 KOTAK_FUND='100000'
 # money up to this amount: one alert may use all of it. Above it: the share below
 KOTAK_FULL_UPTO='80000'
+# buy at most this far above the alert price (0.05 = 5%), and keep looking this many seconds
+KOTAK_MAX_ABOVE='0.05'
+KOTAK_WATCH_SECONDS='10'
 # widest bid-ask spread allowed when buying (0.03 = 3%)
 KOTAK_MAX_SPREAD='0.03'
 # share of the money for a normal alert (0.5 = half)

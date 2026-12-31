@@ -164,7 +164,7 @@ class MoveTracker:
         days = len({x['day'] for x in rows})
         if days > 1:
             lines += [f'\nALL {days} DAYS, {len(rows)} alerts', *self.table(rows)]
-        lines.append('\nReal trades still use: 2%, one look. A few days are needed before changing it.')
+        lines.append('\nReal trades use: 5%, 10 sec.')
         return '\n'.join(lines)
 
 

@@ -14,7 +14,7 @@ S3's signal rules are unchanged.
 - 1 to 3 alerts together on one side: the option nearest ATM. Up to Rs 80,000 in the account: all the free money. Above that: half of the money.
 - 4 or more together on one side: the option nearest ATM, with all free money.
 - New alert while a trade is open: taken with leftover money. Skipped if 1 lot does not fit.
-- Entry is a limit order at most 2% above the signal price; if the price has gone, you get a "not taken" message.
+- Entry is a limit order at most 5% above the signal price, looking for up to 10 seconds; if the price has gone, you get a "not taken" message.
 - Exit: S3 target, 10% stop-loss order at Kotak, or 3:29 pm.
 - No new trades after 3 stop-losses in a day, or from 2 pm on expiry day. On expiry day open trades are sold from 2:44 pm, to be out by 2:45.
 - No buy when the bid-ask spread is above 3%.

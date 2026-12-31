@@ -15,7 +15,7 @@ import uuid
 
 import requests
 
-from s3_algo import IST, MAX_QUOTE_AGE, MAX_SLIP, MIN_EDGE, SQUARE_OFF, STOP_PCT, costs, entries_open, must_exit
+from s3_algo import IST, MAX_QUOTE_AGE, MIN_EDGE, SQUARE_OFF, STOP_PCT, costs, entries_open, must_exit
 
 ENDED = ('complete', 'rejected', 'cancelled', 'canceled')
 NSE_EPOCH = 315511200        # documented Kotak offset for nse_fo lExpiryDate
@@ -208,6 +208,8 @@ class KotakLive:
         self.freeze = int(env('KOTAK_FREEZE_QTY', '1800'))
         self.brokerage = float(env('KOTAK_BROKERAGE', '0'))
         self.full_upto = float(env('KOTAK_FULL_UPTO', '80000'))    # money up to this is used in full on one alert
+        self.max_above = float(env('KOTAK_MAX_ABOVE', '0.05'))     # buy at most this far above the alert price
+        self.watch_seconds = float(env('KOTAK_WATCH_SECONDS', '10'))   # and keep looking this long after the alert
         self.max_spread = float(env('KOTAK_MAX_SPREAD', '0.03'))   # widest bid-ask gap allowed when buying
         self.moves = None                                          # move_tracker.py, measuring only
         self.short = None                                          # order_short.py, its own fund
@@ -324,15 +326,39 @@ class KotakLive:
             return self.skip(name, f'{self.max_stops} stop-losses hit today')
         if not self.k.ready:
             return self.skip(name, 'not logged in to Kotak')
-        q = self.bot.algo.quote(z['key'])
-        limit = tick(min(float(z['features_snapshot']['market']['ask_price'])*(1+MAX_SLIP), z['target']/(1+MIN_EDGE)))
+        limit = tick(min(float(z['features_snapshot']['market']['ask_price'])*(1+self.max_above), z['target']/(1+MIN_EDGE)))
+        end, tries = self.alert_at+self.watch_seconds, 0
+        while True:                                    # keep looking for a few seconds: the price often comes back
+            why = self.look(z['key'], limit)
+            if not why:
+                result = self.order(z, name, limit, count)
+                tries += 1
+                if result != 'UNFILLED':
+                    return                             # bought, refused, skipped or unclear: finished either way
+                why = 'the order found no seller at the limit'
+            if tries >= 3 or time.monotonic() >= end:
+                return self.skip(name, why)
+            if self.open_rows():                       # other open trades still need their target and stop checks
+                try:
+                    self.manage()
+                except Exception as exc:
+                    print(f'Kotak manage failed: {type(exc).__name__}', flush=True)
+            self.sleep(.5)
+
+    def look(self, key, limit):
+        """'' when the option can be bought right now, otherwise the reason why not."""
+        q = self.bot.algo.quote(key)
         if not q or q['ask'] <= 0 or q['bid'] <= 0 or q['age'] > MAX_QUOTE_AGE:
-            return self.skip(name, 'no fresh live price')
+            return 'no fresh live price'
         if q['ask'] > limit:
-            return self.skip(name, f'price already moved to {q["ask"]:.2f}, above the limit {limit:.2f}')
+            return f'price already moved to {q["ask"]:.2f}, above the limit {limit:.2f}'
         spread = (q['ask']-q['bid'])/((q['ask']+q['bid'])/2)
         if spread > self.max_spread:
-            return self.skip(name, f'spread too wide: bid {q["bid"]:.2f}, ask {q["ask"]:.2f} ({spread*100:.1f}%, limit {self.max_spread*100:g}%)')
+            return f'spread too wide: bid {q["bid"]:.2f}, ask {q["ask"]:.2f} ({spread*100:.1f}%, limit {self.max_spread*100:g}%)'
+        return ''
+
+    def order(self, z, name, limit, count):
+        """Size and send the buy. 'UNFILLED' only when Kotak confirmed that nothing was bought."""
         try:
             if not self.is_warm():
                 self.k.orders()                        # proves the session is still alive
@@ -355,7 +381,7 @@ class KotakLive:
             self.say(f'KOTAK DRY RUN: would BUY {name}\n{c["symbol"]}, {lots} lots ({lots*c["lot"]} qty), limit {limit:.2f}, '
                      f'about Rs {limit*lots*c["lot"]:.0f} ({kind}). No order sent.')
             return
-        self.warmed = None                             # the money changes now: ask Kotak again next time
+        warmed, self.warmed = self.warmed, None        # the money changes now: ask Kotak again next time
         while lots > 0:
             n = min(lots, per_order)
             lots -= n
@@ -363,7 +389,10 @@ class KotakLive:
                      signal_ask=float(z['features_snapshot']['market']['ask_price']),
                      target=tick(z['target']), at=self.clock().isoformat(), status='ENTERING', sold=0, proceeds=0., orders=1, **c)
             if not self.buy(r) or self.d['halted']:
-                break                                  # refused, unfilled or unclear: do not send the rest
+                if r['status'] == 'NOT_FILLED' and r.get('final') == 'cancelled' and not any(x['group'] == group and x['status'] != 'NOT_FILLED' for x in self.d['rows']):
+                    self.warmed = warmed               # nothing was bought, so the money is unchanged
+                    return 'UNFILLED'
+                break                                  # refused or unclear: do not send the rest
 
     def buy(self, r):
         if self.alert_at is not None:
@@ -396,7 +425,7 @@ class KotakLive:
         if str(o.get('ordSt')).lower() == 'complete' and not filled:
             filled = r['qty']
         if not filled:
-            r.update(status='NOT_FILLED', reason=str(o.get('rejRsn') or o.get('ordSt')))
+            r.update(status='NOT_FILLED', reason=str(o.get('rejRsn') or o.get('ordSt')), final=str(o.get('ordSt')).lower())
             self.say(f'KOTAK: BUY {r["name"]} not filled ({r["reason"]}). No position.')
         else:
             fill = f(o.get('avgPrc')) or r['limit']

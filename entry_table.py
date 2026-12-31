@@ -5,8 +5,8 @@ import sys
 
 from s3_algo import LOT, charges
 
-LABELS = (('2% one look (live rule)', 2, 0), ('2% within 60 sec', 2, 60), ('2% within 5 min', 2, 300),
-          ('3% within 10 sec', 3, 10), ('5% one look', 5, 0), ('5% within 10 sec', 5, 10))
+LABELS = (('2% one look (old rule)', 2, 0), ('2% within 60 sec', 2, 60), ('2% within 5 min', 2, 300),
+          ('3% within 10 sec', 3, 10), ('5% one look', 5, 0), ('5% within 10 sec (LIVE)', 5, 10))
 
 
 def got(x, limit, seconds):

@@ -81,7 +81,7 @@ class LiveTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         self.now=datetime(2026,12,28,10,0,tzinfo=IST);self.mono=0.
         p=patch.dict(os.environ,{'LIVE_TRADING':'YES','KOTAK_CONSUMER_KEY':'k','KOTAK_MOBILE':'+91','KOTAK_UCC':'U','KOTAK_MPIN':'1',
-            'NEO_SCRIP_CACHE_DIR':self.tmp.name+'/c','NEO_LOG_FILE_ENABLED':'false','TELEGRAM_BOT_TOKEN':'t','TELEGRAM_CHAT_ID':'7','KOTAK_TOTP_SECRET':'','KOTAK_FUND':'13500','KOTAK_FULL_UPTO':'0'})
+            'NEO_SCRIP_CACHE_DIR':self.tmp.name+'/c','NEO_LOG_FILE_ENABLED':'false','TELEGRAM_BOT_TOKEN':'t','TELEGRAM_CHAT_ID':'7','KOTAK_TOTP_SECRET':'','KOTAK_FUND':'13500','KOTAK_FULL_UPTO':'0','KOTAK_MAX_ABOVE':'0.02','KOTAK_WATCH_SECONDS':'0'})
         p.start();self.addCleanup(p.stop)
         p=patch.object(kotak_live.time,'monotonic',lambda:self.mono);p.start();self.addCleanup(p.stop)
         self.srv=Server()
@@ -225,6 +225,35 @@ class LiveTests(unittest.TestCase):
         self.assertFalse(self.live.is_warm());self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('session not working',self.texts())
     def test_warm_cash_is_the_cash_limit(self):
         self.live.fund=100000.;self.live.full_upto=80000.;self.srv.cash='10000';self.live.warm();self.assertEqual(self.live.lots_for(100.,65,False),1)
+    def watch(self,prices):
+        """5% / 10 seconds, with one ask price per look."""
+        self.live.max_above=.05;self.live.watch_seconds=10;seen=[];real=self.live.look
+        def look(key,limit):
+            self.srv.ask=prices[min(len(seen),len(prices)-1)];self.srv.bid=self.srv.ask-.5;seen.append(self.mono);return real(key,limit)
+        self.live.look=look;self.live.on_signals(self.sig());return seen
+    def test_price_comes_back_within_10_seconds(self):
+        ask=float(self.sig()[0]['features_snapshot']['market']['ask_price'])
+        seen=self.watch([ask*1.08]*6+[ask*1.04]);r=self.live.d['rows'][-1]
+        self.assertEqual((len(seen),r['status']),(7,'OPEN'));self.assertAlmostEqual(r['limit'],tick(ask*1.05));self.assertAlmostEqual(r['delay'],3.0)
+        self.assertNotIn('not taken',self.texts())
+    def test_price_stays_away_for_10_seconds(self):
+        ask=float(self.sig()[0]['features_snapshot']['market']['ask_price'])
+        seen=self.watch([ask*1.08]);self.assertEqual(self.srv.orders,[]);self.assertLessEqual(seen[-1]-seen[0],10.5);self.assertGreater(len(seen),15)
+        self.assertEqual(self.texts().count('not taken'),1)
+    def test_unfilled_order_is_tried_again_but_never_twice_bought(self):
+        ask=float(self.sig()[0]['features_snapshot']['market']['ask_price']);n=[];real=self.live.k.send
+        def send(*a,**b):
+            n.append(1);self.srv.liquid=len(n)>1;return real(*a,**b)
+        self.live.k.send=send;self.watch([ask]);rows=self.live.d['rows']
+        self.assertEqual([r['status'] for r in rows],['NOT_FILLED','OPEN']);self.assertEqual(self.srv.net,rows[-1]['qty'])
+    def test_unfilled_gives_up_after_three(self):
+        ask=float(self.sig()[0]['features_snapshot']['market']['ask_price']);self.srv.liquid=False;self.watch([ask])
+        self.assertEqual([r['status'] for r in self.live.d['rows']],['NOT_FILLED']*3);self.assertIn('found no seller',self.texts())
+    def test_refused_or_unclear_order_is_never_repeated(self):
+        ask=float(self.sig()[0]['features_snapshot']['market']['ask_price']);self.srv.refuse='margin short';self.watch([ask]);self.assertEqual(len(self.live.d['rows']),1)
+    def test_unconfirmed_order_is_never_repeated(self):
+        ask=float(self.sig()[0]['features_snapshot']['market']['ask_price']);self.live.settle=lambda *a,**k:None;self.watch([ask])
+        self.assertEqual((len(self.live.d['rows']),self.live.d['halted']),(1,True))
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):
