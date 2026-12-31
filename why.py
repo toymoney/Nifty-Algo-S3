@@ -40,8 +40,8 @@ def main(path=STATE, day=None, short=False):
         if r['day'] == day:
             print('-', r.get('at', '')[11:19], r['name'], r['status'], 'qty', r['qty'], 'limit', r['limit'], 'fill', r.get('fill'), '|', r.get('reason', ''))
     print('\nFaults noted by the bot:', json.dumps((s.get('days', {}).get(day) or {}).get('diagnostics') or 'none')[:900])
-    print('\nLast Kotak messages:')
-    for x in [x for x in s.get('outbox', []) if 'KOTAK' in x['text'] and 'logged in: ' not in x['text']][-12:]:
+    print('\nLast Kotak, UC and order-short messages:')
+    for x in [x for x in s.get('outbox', []) if any(w in x['text'] for w in ('KOTAK', 'UC BUY', 'ORDER SHORT')) and 'logged in: ' not in x['text']][-14:]:
         when = datetime.fromtimestamp(x['at'], ZoneInfo('Asia/Kolkata')).strftime('%d %b %H:%M') if x.get('at') else 'earlier'
         print('-', when, '|', x['text'].replace('\n', ' / ')[:230])
     print('\nPrice moves:')
