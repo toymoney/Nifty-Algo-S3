@@ -213,6 +213,8 @@ class KotakLive:
         self.short = None                                          # order_short.py, its own fund
         self.uc = None                                             # uc_long.py, S1 UC buy before 09:25
         self.tries, self.fails, self.last_auto = 0, 0, 0.
+        self.cash, self.warmed, self.warm_try = 0., None, None       # see warm(): work done before an alert comes
+        self.alert_at = None
         self.private, self.replied, self.told = [], set(), set()
 
     # ---------- helpers ----------
@@ -260,7 +262,7 @@ class KotakLive:
         free = self.free()
         in_use = self.equity()-free
         total = free+in_use
-        account = self.k.funds()                       # never plan beyond what Kotak really shows
+        account = self.cash if self.is_warm() else self.k.funds()   # never plan beyond what Kotak really shows
         if account > 0 or self.armed:                  # live with an empty account: no order at all
             free = max(0, min(free, account))
             total = min(total, account+in_use)         # all the money: free now plus in open trades
@@ -294,6 +296,7 @@ class KotakLive:
     # ---------- entry ----------
     def on_signals(self, signals):
         """Each side is one decision: the option nearest ATM, sized from the fund."""
+        self.alert_at = time.monotonic()
         if self.moves and signals:
             try:
                 self.moves.watch(signals)              # only queues them; takes no time
@@ -331,7 +334,8 @@ class KotakLive:
         if spread > self.max_spread:
             return self.skip(name, f'spread too wide: bid {q["bid"]:.2f}, ask {q["ask"]:.2f} ({spread*100:.1f}%, limit {self.max_spread*100:g}%)')
         try:
-            self.k.orders()                            # proves the session is still alive
+            if not self.is_warm():
+                self.k.orders()                        # proves the session is still alive
         except Unknown as exc:
             self.k.forget()
             return self.skip(name, f'Kotak session not working ({exc}); logging in again')
@@ -351,6 +355,7 @@ class KotakLive:
             self.say(f'KOTAK DRY RUN: would BUY {name}\n{c["symbol"]}, {lots} lots ({lots*c["lot"]} qty), limit {limit:.2f}, '
                      f'about Rs {limit*lots*c["lot"]:.0f} ({kind}). No order sent.')
             return
+        self.warmed = None                             # the money changes now: ask Kotak again next time
         while lots > 0:
             n = min(lots, per_order)
             lots -= n
@@ -361,6 +366,8 @@ class KotakLive:
                 break                                  # refused, unfilled or unclear: do not send the rest
 
     def buy(self, r):
+        if self.alert_at is not None:
+            r['delay'] = round(time.monotonic()-self.alert_at, 1)   # seconds from alert to order
         self.d['rows'].append(r)
         self.bot.save()                                # written BEFORE the order, so a crash cannot lose it
         try:
@@ -690,6 +697,24 @@ class KotakLive:
         else:
             self.reply('KOTAK login needed. Reply here with the 6-digit code from your authenticator app.', f'login-{t:%Y%m%d%H}')
 
+    def is_warm(self):
+        """Kotak answered less than 45 seconds ago, so its session and our cash figure are current."""
+        return self.warmed is not None and time.monotonic()-self.warmed < 45
+
+    def warm(self):
+        """Do the slow Kotak reads BEFORE an alert, so an order only needs a price check and one call.
+        If anything here fails, the entry simply does its own reads as before."""
+        t = self.clock()
+        if (not self.k.ready or t.weekday() > 4 or not dt_time(9, 0) <= t.time() < SQUARE_OFF or self.open_rows()
+                or self.warm_try is not None and time.monotonic()-self.warm_try < 25):
+            return
+        self.warm_try = time.monotonic()
+        if self.k.book_day != datetime.now(IST).date():
+            self.k.load_contracts()                    # the big one: the whole NIFTY option list
+        self.k.orders()                                # raises if the session is dead
+        self.cash = self.k.funds()
+        self.warmed = time.monotonic()
+
     def commands(self):
         # A bot whose messages go to a website (webhook) cannot be read here, so commands may use their own bot.
         token, owner = env('TELEGRAM_CONTROL_TOKEN') or env('TELEGRAM_BOT_TOKEN'), env('TELEGRAM_CONTROL_ID') or env('TELEGRAM_CHAT_ID')
@@ -749,7 +774,7 @@ class KotakLive:
 
     def step(self):
         """Called every few seconds. One part failing must not stop the others."""
-        parts = [self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal]
+        parts = [self.commands, self.ensure_login, self.manage, self.summary, self.withdrawal, self.warm]
         if self.uc:
             parts.insert(0, self.uc.step)                     # UC buy: first, it is the time-critical one
         if self.short:

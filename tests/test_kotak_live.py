@@ -209,6 +209,22 @@ class LiveTests(unittest.TestCase):
         self.live.k.forget();self.live.command('123 456');self.assertIn('KOTAK logged in',self.texts())
     def test_status_shows_real_kotak_money(self):
         self.srv.cash='60000';self.live.command('STATUS');self.assertIn('Money available at Kotak: Rs 60000\nBar for withdrawals: Rs 13500 (now Rs 13500)',self.texts())
+    def test_warm_does_the_slow_reads_early(self):
+        calls=[];k=self.live.k
+        for n in('orders','funds','load_contracts'):
+            real=getattr(k,n);setattr(k,n,lambda real=real,n=n:(calls.append(n),real())[1])
+        k.book_day=None;self.live.warm();self.assertEqual(calls,['load_contracts','orders','funds']);self.assertTrue(self.live.is_warm())
+        calls.clear();self.live.warm();self.assertEqual(calls,[])            # not again within 25 seconds
+        sent=[];real=k.send;k.send=lambda *a,**b:(sent.append(list(calls)),real(*a,**b))[1]
+        self.live.on_signals(self.sig());self.assertEqual(sent[0],[])         # nothing slow before the order
+        r=self.live.d['rows'][-1];self.assertEqual(r['status'],'OPEN');self.assertIn('delay',r);self.assertFalse(self.live.is_warm())
+        self.live.warm_try=None;calls.clear();self.live.warm();self.assertEqual(calls,[])   # an open trade comes first
+    def test_cold_or_dead_session_is_still_checked(self):
+        self.srv.dead=True;self.live.warm_try=None
+        with self.assertRaises(kotak_live.Unknown):self.live.warm()
+        self.assertFalse(self.live.is_warm());self.live.on_signals(self.sig());self.assertEqual(self.srv.orders,[]);self.assertIn('session not working',self.texts())
+    def test_warm_cash_is_the_cash_limit(self):
+        self.live.fund=100000.;self.live.full_upto=80000.;self.srv.cash='10000';self.live.warm();self.assertEqual(self.live.lots_for(100.,65,False),1)
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):
