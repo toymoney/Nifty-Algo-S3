@@ -89,7 +89,7 @@ if ! grep -q '^ORDER_SHORT_ENABLED=' "$CONF"; then
 # true = the strategy runs (dry run unless ORDER_SHORT_LIVE is YES)
 ORDER_SHORT_ENABLED='true'
 # YES = real Kotak orders for this strategy. Anything else = DRY RUN (no orders, Telegram reports only)
-ORDER_SHORT_LIVE='NO'
+ORDER_SHORT_LIVE='YES'
 # fund and bar for withdrawals, in rupees
 ORDER_SHORT_FUND='100000'
 # position size = fund x this (split equally when several stocks qualify)
@@ -134,6 +134,8 @@ fi
 sed -i "s/^UC_LONG_CUTOFF='09:25'$/UC_LONG_CUTOFF='09:28'/" "$CONF"
 # 2 Jan 2027: owner split the money: UC Rs 1 lakh at 3x (was all free cash at 5x)
 sed -i "s/^UC_LONG_LEVERAGE='5'$/UC_LONG_LEVERAGE='3'/" "$CONF"
+# 2 Jan 2027: owner wants every part live (the order-win short was a dry run)
+sed -i "s/^ORDER_SHORT_LIVE='NO'$/ORDER_SHORT_LIVE='YES'/" "$CONF"
 grep -q '^UC_LONG_FUND=' "$CONF" || sed -i "s/^UC_LONG_LEVERAGE=/UC_LONG_FUND='100000'\nUC_LONG_LEVERAGE=/" "$CONF"
 chown -R niftybot:niftybot "$DATA"; chmod 700 "$DATA" "$DATA/secrets"
 

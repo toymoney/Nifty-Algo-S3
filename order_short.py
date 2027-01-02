@@ -307,7 +307,8 @@ class OrderShort:
         return q, (f(o.get('avgPrc')) or price)
 
     def size(self, price, n):
-        budget = self.equity()*self.lev/max(1, n)
+        cap = getattr(self.live, 'cap', None)               # equal share of today's cash, at most the fund (owner's split)
+        budget = (cap(self.equity()) if cap else self.equity())*self.lev/max(1, n)
         if self.armed:
             room = self.k.funds()*self.lev*.95                # Kotak's free cash also funds the NIFTY trades
             budget = min(budget, room) if room > 0 else 0

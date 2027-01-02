@@ -226,6 +226,14 @@ class DryRun(unittest.TestCase):
         self.assertIn('WITHDRAW PROFIT', self.bot.msgs[-1])
 
 
+class Split(unittest.TestCase):
+    def test_short_uses_its_share_of_todays_cash(self):
+        s, api, clock, bot, k = make('YES')
+        s.live.cap = lambda fund: min(fund, 145000/3)
+        k.cash = 10**7 if hasattr(k, 'cash') else None
+        self.assertEqual(s.size(100., 1), int(min(145000/3*3, s.k.funds()*3*.95)//100))
+
+
 class LiveOrders(unittest.TestCase):
     def test_full_order_flow(self):
         s, api, clock, bot, k = make('YES')

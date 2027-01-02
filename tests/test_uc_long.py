@@ -227,6 +227,22 @@ class Money(unittest.TestCase):
         self.assertIn('UC BUY - WITHDRAW PROFIT: Rs 3,000', bot.msgs[-1])
 
 
+class Split(unittest.TestCase):
+    def test_uses_its_share_of_todays_cash(self):
+        u, api, gh, clock, bot, k = make()
+        u.live.cap = lambda fund: min(fund, 145000/3)                  # Rs 1.45 lakh in Kotak -> Rs 48,333 for UC
+        gh.set(s1_state())
+        u.step()
+        self.assertEqual(u.d['rows'][0]['qty'], int(145000/3*3*.97//101.0))
+        clock.t = at(11, 0)
+        self.assertEqual(u.spare(), 0)
+
+    def test_spare_is_the_share_not_the_whole_fund(self):
+        u, api, gh, clock, bot, k = make(t=at(9, 31))
+        u.live.cap = lambda fund: min(fund, 145000/3)
+        self.assertAlmostEqual(u.spare(), 145000/3)
+
+
 class Exit(unittest.TestCase):
     def opened(self):
         u, api, gh, clock, bot, k = make()

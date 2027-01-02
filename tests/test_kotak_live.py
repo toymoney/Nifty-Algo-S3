@@ -267,6 +267,22 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(self.live.lots_for(100.,65,True),base)                           # UC traded: back to Rs 1 lakh
         self.srv.cash='120000';self.live.uc=UC(100000.)
         self.assertEqual(self.live.lots_for(100.,65,True),int(120000//(100*65*1.005)))   # never beyond Kotak's real cash
+    def test_cash_below_3_lakh_is_split_in_three(self):
+        self.live.fund=100000.;self.live.full_upto=80000.;self.srv.cash='145000'
+        class Part:
+            def __init__(s,x):s.x=x
+            def spare(s):return s.x
+        self.live.uc=Part(0.);self.live.short=object()
+        one=100*65*1.005
+        self.assertEqual(self.live.d['day_cash'] if 'day_cash' in self.live.d else None, None)
+        self.assertEqual(self.live.lots_for(100.,65,True),int(145000/3//one))             # Rs 48,333 each, not the full Rs 1 lakh
+        self.assertEqual(self.live.d['day_cash'][self.live.today()],145000.)
+        self.srv.cash='60000'                                                             # later in the day cash is lower: share stays fixed,
+        self.assertEqual(self.live.lots_for(100.,65,True),int(48333//one))                 # Kotak's real cash still caps it
+        self.live.uc=Part(145000/3)                                                       # no UC today: NIFTY also gets UC's share
+        self.assertEqual(self.live.lots_for(100.,65,True),int(60000//one))
+        self.srv.cash='500000'
+        self.assertEqual(self.live.lots_for(100.,65,True),int(2*145000/3//one))
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):

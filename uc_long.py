@@ -104,7 +104,12 @@ class UcLong:
         if t.time() <= self.watch_until:
             return 0.
         traded = [r for r in self.d['rows'] if r['day'] == self.today() and r['status'] not in ('NOT_FILLED',)]
-        return 0. if traded else max(0., self.equity())
+        return 0. if traded else self.cap()
+
+    def cap(self):
+        """UC's part of today's cash: equal share of Kotak's morning cash, at most the UC fund."""
+        f = getattr(self.live, 'cap', None)
+        return f(max(0., self.equity())) if f else max(0., self.equity())
 
     def withdrawal(self):
         t = self.clock()
@@ -237,7 +242,7 @@ class UcLong:
             return self.skip(sym, 'not EQ series at Kotak (BE/T2T stocks cannot be sold the same day)')
         limit = tick(a['price']*(1+self.max_above))
         kotak = self.k.funds() if self.armed else float(env('UC_LONG_DRY_CASH', '1000000'))
-        cash = min(self.equity(), kotak)                 # the UC fund, but never more than Kotak really has free
+        cash = min(self.cap(), kotak)                    # UC's share of today's cash (max the fund), never more than Kotak has free
         if cash <= 0:
             return self.skip(sym, f'no money (UC fund Rs {self.equity():,.0f}, Kotak free Rs {kotak:,.0f})')
         r = dict(tag='UL'+uuid.uuid4().hex[:14], day=self.today(), name=sym, symbol=s['symbol'], token=s['token'], key=a['key'],

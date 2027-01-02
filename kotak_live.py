@@ -259,6 +259,32 @@ class KotakLive:
         """A trade split into several orders counts once."""
         return len({r.get('group') for r in self.done() if r['status'] == 'STOP'})
 
+    # ---------- the owner's split (2 Jan 2027): Kotak's cash in equal parts, each at most its own fund ----------
+    def parts(self):
+        return 1+(1 if self.uc else 0)+(1 if self.short else 0)
+
+    def day_cash(self):
+        """Kotak's free cash the first time anyone sizes a trade today (before any order), kept for the whole day."""
+        dc, t = self.d.setdefault('day_cash', {}), self.today()
+        if t not in dc:
+            try:                                       # the warm-up figure if fresh: no slow Kotak call at alert time
+                cash = (self.cash if self.is_warm() else self.k.funds()) if self.armed else float(env('DRY_DAY_CASH', '300000'))
+            except Exception:
+                return None
+            if cash <= 0:
+                return None
+            dc.clear()
+            dc[t] = round(cash, 2)
+            self.bot.save()
+        return dc[t]
+
+    def cap(self, fund):
+        """What one part may use today: its own fund (Rs 1 lakh bar), but never more than an equal share of the cash."""
+        if self.parts() == 1:                          # NIFTY alone: nothing to share
+            return fund
+        cash = self.day_cash()
+        return fund if cash is None else max(0., min(fund, cash/self.parts()))
+
     def spare(self):
         """UC fund lent to NIFTY on a day without a UC trade (owner's rule, 2 Jan 2027). Not part of the NIFTY bar."""
         try:
@@ -268,8 +294,8 @@ class KotakLive:
 
     def lots_for(self, limit, lot, burst):
         one = limit*lot*1.005+2*self.brokerage*1.18    # one lot with room for charges
-        free = self.free()+self.spare()
         in_use = self.equity()-self.free()
+        free = max(0., min(self.free(), self.cap(self.equity())-in_use))+self.spare()
         total = free+in_use
         account = self.cash if self.is_warm() else self.k.funds()   # never plan beyond what Kotak really shows
         if account > 0 or self.armed:                  # live with an empty account: no order at all
@@ -750,6 +776,8 @@ class KotakLive:
         self.k.orders()                                # raises if the session is dead
         self.cash = self.k.funds()
         self.warmed = time.monotonic()
+        if self.parts() > 1:
+            self.day_cash()                            # from 09:00: today's cash is fixed before any trade
 
     def commands(self):
         # A bot whose messages go to a website (webhook) cannot be read here, so commands may use their own bot.
