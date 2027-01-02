@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""UC BUY on Kotak Neo: intraday long on the S1 'BUY X for UC' alert that comes before 09:25.
+"""UC BUY on Kotak Neo: intraday long on the S1 'BUY X for UC' alert that comes before 09:28 (UC_LONG_CUTOFF).
 
 Signal: S1 in toymoney/Uccircuit (GitHub Actions). When S1 sends an alert it commits its state file
 morning_925_watchlist.json; this module reads that file from the GitHub API every few seconds between
-09:17 and 09:25 (conditional requests, so it costs nothing against GitHub's limit). Only the S1 alert
-(with the bid/ask filter) counts, and only the first one of the day, and only if its alert time is before 09:25.
+09:17 and 09:30 (conditional requests, so it costs nothing against GitHub's limit). Only the S1 alert
+(with the bid/ask filter) counts, and only the first one of the day, and only if its alert time is before 09:28.
 
 Entry: limit IOC buy at most UC_LONG_MAX_ABOVE (1%) above the alert price, with ALL free cash at Kotak:
   1. MIS with UC_LONG_LEVERAGE (5x) of the free cash.
@@ -52,9 +52,10 @@ class UcLong:
         self.gh_token = env('UC_LONG_GITHUB_TOKEN')                   # optional, only raises GitHub's limit
         hh, mm = env('UC_LONG_EXIT', '15:10').split(':')
         self.exit_at = dt_time(int(hh), int(mm))
-        hh, mm = env('UC_LONG_CUTOFF', '09:25').split(':')
+        hh, mm = env('UC_LONG_CUTOFF', '09:28').split(':')
         self.cutoff = dt_time(int(hh), int(mm))
-        self.watch_from, self.watch_until = dt_time(9, 16, 30), dt_time(9, 27)
+        end = int(hh)*60+int(mm)+2                                  # keep looking 2 min past the cutoff (commit delay)
+        self.watch_from, self.watch_until = dt_time(9, 16, 30), dt_time(end//60, end % 60)
         self.etag, self.last_poll = None, 0.
 
     # ---------- helpers ----------

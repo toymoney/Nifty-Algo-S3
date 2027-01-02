@@ -31,8 +31,8 @@ Intraday stock short on Kotak (MIS), from the backtests in toymoney/NseIndia_arv
 - Fund bar Rs 1,00,000: anything above it is reported for withdrawal the next trading day at 3:31 pm.
 - Orders only with ORDER_SHORT_LIVE='YES' in /etc/nifty-bot.env; otherwise dry run with Telegram reports.
 
-## UC buy (uc_long.py) – S1 alert before 09:25, intraday long
-- Signal: the S1 alert `BUY X for UC — S1` from toymoney/Uccircuit (only S1 with the bid/ask filter, first alert of the day, alert time before 09:25). Read from S1's state file on GitHub every 3 seconds between 09:16:30 and 09:27.
+## UC buy (uc_long.py) – S1 alert before 09:28, intraday long
+- Signal: the S1 alert `BUY X for UC — S1` from toymoney/Uccircuit (only S1 with the bid/ask filter, first alert of the day, alert time before 09:28, UC_LONG_CUTOFF). Read from S1's state file on GitHub every 3 seconds between 09:16:30 and 09:30.
 - Buy: limit IOC at most 1% above the alert price, with ALL free cash at Kotak x5 (MIS). If Kotak refuses the order, the same buy is sent again at once as CNC with the free cash only. If nobody sells within the 1% limit, no second order.
 - Exit: SL order -3% resting at Kotak; +5% target watched every few seconds (SL cancelled, stock sold); everything left is sold at 15:10. Intraday only, also for CNC.
 - Only EQ-series stocks (BE/T2T cannot be sold the same day). STOP / START / STATUS cover it.

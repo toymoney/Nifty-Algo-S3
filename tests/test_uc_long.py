@@ -138,6 +138,12 @@ class Entry(unittest.TestCase):
         self.assertEqual(r['target'], 106.05)
         self.assertIn('UC BUY ABC', bot.msgs[-1])
 
+    def test_alert_at_0927_is_still_taken(self):                        # like BAJEL on 1 Jan 2027
+        u, api, gh, clock, bot, k = make(t=at(9, 28, 5))
+        gh.set(s1_state(t='09:27:54'))
+        u.step()
+        self.assertEqual(u.d['rows'][0]['status'], 'OPEN')
+
     def test_mis_refused_goes_cnc_with_cash_only(self):
         u, api, gh, clock, bot, k = make(FakeKotak(refuse_mis=True))
         gh.set(s1_state())
@@ -155,7 +161,7 @@ class Entry(unittest.TestCase):
         self.assertEqual(len(k.book), 1)
 
     def test_ignores_late_alert_no_ba_variant_old_date_and_be_series(self):
-        for state, t in ((s1_state(t='09:25:01'), at(9, 26)), (s1_state(variant='S1NB'), None),
+        for state, t in ((s1_state(t='09:28:01'), at(9, 29)), (s1_state(variant='S1NB'), None),
                          (s1_state(date='2026-12-30'), None)):
             u, api, gh, clock, bot, k = make(t=t)
             gh.set(state)
