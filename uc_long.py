@@ -6,9 +6,12 @@ morning_925_watchlist.json; this module reads that file from the GitHub API ever
 09:17 and 09:30 (conditional requests, so it costs nothing against GitHub's limit). Only the S1 alert
 (with the bid/ask filter) counts, and only the first one of the day, and only if its alert time is before 09:28.
 
-Entry: limit IOC buy at most UC_LONG_MAX_ABOVE (1%) above the alert price, with ALL free cash at Kotak:
-  1. MIS with UC_LONG_LEVERAGE (5x) of the free cash.
-  2. If Kotak refuses that order: immediately again as CNC with the free cash only (no margin).
+Money: its own fund UC_LONG_FUND (Rs 1,00,000), same bar rule as NIFTY: losses lower it, profits first refill
+it, anything above the bar is withdrawn (reminder at 3:31 pm the next trading day). Never more than Kotak's free cash.
+On a day without a UC trade, NIFTY may use this fund after the cutoff (spare()).
+Entry: limit IOC buy at most UC_LONG_MAX_ABOVE (1%) above the alert price:
+  1. MIS with UC_LONG_LEVERAGE (3x) of the fund.
+  2. If Kotak refuses that order: immediately again as CNC with the fund only (no margin).
   The stock is still sold the same day (intraday only), also when bought as CNC.
 Exit: stop-loss order -3% resting at Kotak; +5% target watched by the bot every few seconds
 (then the stop is cancelled and the stock sold); everything left is sold at UC_LONG_EXIT (15:10).
@@ -41,7 +44,8 @@ class UcLong:
         self.http = http or requests
         self.d = bot.state.setdefault('uc_long', {'rows': [], 'days': {}})
         self.armed = env('UC_LONG_LIVE') == 'YES'
-        self.lev = float(env('UC_LONG_LEVERAGE', '5'))
+        self.fund = float(env('UC_LONG_FUND', '100000'))
+        self.lev = float(env('UC_LONG_LEVERAGE', '3'))
         self.target_pct = float(env('UC_LONG_TARGET', '0.05'))
         self.stop_pct = float(env('UC_LONG_STOP', '0.03'))
         self.max_above = float(env('UC_LONG_MAX_ABOVE', '0.01'))
@@ -73,6 +77,48 @@ class UcLong:
 
     def done_today(self):
         return [r for r in self.d['rows'] if r['day'] == self.today() and 'net_rs' in r]
+
+    # ---------- money (same bar rule as the NIFTY fund) ----------
+    def by_day(self):
+        days = {}
+        for r in self.d['rows']:
+            if 'net_rs' in r:
+                days[r['day']] = days.get(r['day'], 0)+r['net_rs']
+        return days
+
+    def ledger(self):
+        fund, out = self.fund, {}
+        for day, net in sorted(self.by_day().items()):
+            if day < self.today():
+                fund += net
+                if fund > self.fund:
+                    out[day], fund = fund-self.fund, self.fund
+        return fund, out
+
+    def equity(self):
+        return self.ledger()[0]+self.by_day().get(self.today(), 0)
+
+    def spare(self):
+        """Rupees NIFTY may borrow today: the whole UC fund once the UC window is over without a UC trade."""
+        t = self.clock()
+        if t.time() <= self.watch_until:
+            return 0.
+        traded = [r for r in self.d['rows'] if r['day'] == self.today() and r['status'] not in ('NOT_FILLED',)]
+        return 0. if traded else max(0., self.equity())
+
+    def withdrawal(self):
+        t = self.clock()
+        if t.weekday() > 4 or not dt_time(15, 31) <= t.time() < dt_time(15, 58):
+            return
+        told = self.d.setdefault('withdraw_told', [])
+        due = {d: int(x) for d, x in self.ledger()[1].items() if x >= 1 and d not in told}
+        if not due:
+            return
+        self.say(f'UC BUY - WITHDRAW PROFIT: Rs {sum(due.values()):,} (above the Rs {self.fund:,.0f} bar)\n'
+                 + '\n'.join(f'{d}: Rs {x:,}' for d, x in sorted(due.items()))
+                 + '\nKotak Neo app > Funds > Withdraw, before 4 pm today.', 'withdraw-'+self.today())
+        told += due
+        self.bot.save()
 
     def blocked(self):
         if self.live.d.get('halted'):
@@ -190,9 +236,10 @@ class UcLong:
         if not s:
             return self.skip(sym, 'not EQ series at Kotak (BE/T2T stocks cannot be sold the same day)')
         limit = tick(a['price']*(1+self.max_above))
-        cash = self.k.funds() if self.armed else float(env('UC_LONG_DRY_CASH', '100000'))
+        kotak = self.k.funds() if self.armed else float(env('UC_LONG_DRY_CASH', '1000000'))
+        cash = min(self.equity(), kotak)                 # the UC fund, but never more than Kotak really has free
         if cash <= 0:
-            return self.skip(sym, f'no free cash at Kotak (Rs {cash:,.0f})')
+            return self.skip(sym, f'no money (UC fund Rs {self.equity():,.0f}, Kotak free Rs {kotak:,.0f})')
         r = dict(tag='UL'+uuid.uuid4().hex[:14], day=self.today(), name=sym, symbol=s['symbol'], token=s['token'], key=a['key'],
                  alert_price=a['price'], alert_time=a['time'], limit=limit, status='ENTERING', sold=0, proceeds=0., orders=0,
                  at=self.clock().isoformat(), cash=round(cash, 2))
@@ -384,7 +431,7 @@ class UcLong:
         r['exit'] = round(out, 2)
         mode = '' if self.armed else 'DRY RUN: '
         self.say(f'{mode}UC BUY CLOSED ({status}) {r["name"]}: {r["qty"]} bought {r["fill"]:.2f}, sold {out:.2f} '
-                 f'({(out/r["fill"]-1)*100:+.1f}%)\nNet Rs {r["net_rs"]:+,.0f} after charges ({r["product"]})')
+                 f'({(out/r["fill"]-1)*100:+.1f}%)\nNet Rs {r["net_rs"]:+,.0f} after charges ({r["product"]}) | UC fund Rs {self.equity():,.0f} (bar Rs {self.fund:,.0f})')
         self.bot.save()
 
     # ---------- control ----------
@@ -393,11 +440,12 @@ class UcLong:
 
     def status_line(self):
         rows = self.open_rows()
-        return (f'UC BUY {"LIVE" if self.armed else "DRY RUN"} | open: {", ".join(r["name"] for r in rows) or "none"} | '
-                f'today Rs {sum(r["net_rs"] for r in self.done_today()):+,.0f}')
+        return (f'UC BUY {"LIVE" if self.armed else "DRY RUN"} | fund Rs {self.equity():,.0f} (bar Rs {self.fund:,.0f}, {self.lev:g}x) | '
+                f'open: {", ".join(r["name"] for r in rows) or "none"} | today Rs {sum(r["net_rs"] for r in self.done_today()):+,.0f}'
+                + (f' | lent to NIFTY today: Rs {self.spare():,.0f}' if self.spare() else ''))
 
     def step(self):
-        for part in (self.watch, self.manage):
+        for part in (self.watch, self.manage, self.withdrawal):
             try:
                 part()
             except Exception as exc:

@@ -33,10 +33,11 @@ Intraday stock short on Kotak (MIS), from the backtests in toymoney/NseIndia_arv
 
 ## UC buy (uc_long.py) – S1 alert before 09:28, intraday long
 - Signal: the S1 alert `BUY X for UC — S1` from toymoney/Uccircuit (only S1 with the bid/ask filter, first alert of the day, alert time before 09:28, UC_LONG_CUTOFF). Read from S1's state file on GitHub every 3 seconds between 09:16:30 and 09:30.
-- Buy: limit IOC at most 1% above the alert price, with ALL free cash at Kotak x5 (MIS). If Kotak refuses the order, the same buy is sent again at once as CNC with the free cash only. If nobody sells within the 1% limit, no second order.
+- Money (owner's split, 2 Jan 2027): three funds of Rs 1 lakh each - UC buy (3x), NIFTY S3, order-win short (3x). Each has its own withdrawal bar of Rs 1 lakh: losses lower it, profits first refill it, anything above is withdrawn (3:31 pm reminder, next trading day). None of them ever plans beyond Kotak's real free cash.
+- On a day without a UC trade, NIFTY may also use the UC fund after 09:30 (so up to Rs 2 lakh); the NIFTY bar stays Rs 1 lakh.
+- Buy: limit IOC at most 1% above the alert price, UC fund Rs 1 lakh x3 (MIS). If Kotak refuses the order, the same buy is sent again at once as CNC with Rs 1 lakh only. If nobody sells within the 1% limit, no second order.
 - Exit: SL order -3% resting at Kotak; +5% target watched every few seconds (SL cancelled, stock sold); everything left is sold at 15:10. Intraday only, also for CNC.
 - Only EQ-series stocks (BE/T2T cannot be sold the same day). STOP / START / STATUS cover it.
-- Uses the same free cash as NIFTY S3 and the order-win short: if it buys first, they may have no money that day.
 - Settings in /etc/nifty-bot.env (`UC_LONG_*`). `UC_LONG_LIVE='YES'` = real orders, anything else = dry run.
 
 ## Paper rules

@@ -213,7 +213,7 @@ class KotakLive:
         self.max_spread = float(env('KOTAK_MAX_SPREAD', '0.03'))   # widest bid-ask gap allowed when buying
         self.moves = None                                          # move_tracker.py, measuring only
         self.short = None                                          # order_short.py, its own fund
-        self.uc = None                                             # uc_long.py, S1 UC buy before 09:25
+        self.uc = None                                             # uc_long.py, S1 UC buy; its fund is lent to NIFTY on no-UC days
         self.tries, self.fails, self.last_auto = 0, 0, 0.
         self.cash, self.warmed, self.warm_try = 0., None, None       # see warm(): work done before an alert comes
         self.alert_at = None
@@ -259,10 +259,17 @@ class KotakLive:
         """A trade split into several orders counts once."""
         return len({r.get('group') for r in self.done() if r['status'] == 'STOP'})
 
+    def spare(self):
+        """UC fund lent to NIFTY on a day without a UC trade (owner's rule, 2 Jan 2027). Not part of the NIFTY bar."""
+        try:
+            return self.uc.spare() if self.uc else 0.
+        except Exception:
+            return 0.
+
     def lots_for(self, limit, lot, burst):
         one = limit*lot*1.005+2*self.brokerage*1.18    # one lot with room for charges
-        free = self.free()
-        in_use = self.equity()-free
+        free = self.free()+self.spare()
+        in_use = self.equity()-self.free()
         total = free+in_use
         account = self.cash if self.is_warm() else self.k.funds()   # never plan beyond what Kotak really shows
         if account > 0 or self.armed:                  # live with an empty account: no order at all

@@ -254,6 +254,19 @@ class LiveTests(unittest.TestCase):
     def test_unconfirmed_order_is_never_repeated(self):
         ask=float(self.sig()[0]['features_snapshot']['market']['ask_price']);self.live.settle=lambda *a,**k:None;self.watch([ask])
         self.assertEqual((len(self.live.d['rows']),self.live.d['halted']),(1,True))
+    def test_uc_fund_lent_to_nifty_on_no_uc_day(self):
+        self.live.fund=100000.;self.live.full_upto=80000.;self.srv.cash='500000'
+        base=self.live.lots_for(100.,65,True)
+        class UC:
+            def __init__(s,x):s.x=x
+            def spare(s):return s.x
+        self.live.uc=UC(100000.)
+        self.assertEqual(self.live.lots_for(100.,65,True),int(200000//(100*65*1.005)))   # up to Rs 2 lakh
+        self.assertGreater(self.live.lots_for(100.,65,True),base)
+        self.live.uc=UC(0.)
+        self.assertEqual(self.live.lots_for(100.,65,True),base)                           # UC traded: back to Rs 1 lakh
+        self.srv.cash='120000';self.live.uc=UC(100000.)
+        self.assertEqual(self.live.lots_for(100.,65,True),int(120000//(100*65*1.005)))   # never beyond Kotak's real cash
     def test_three_together_is_half_fund_nearest_atm(self):
         self.live.fund=100000;z=self.sig()[0];far=dict(z,strike=25200.);self.live.on_signals([far,z,dict(z,strike=24800.)]);self.assertEqual(self.lots(),[7]);self.assertEqual(self.srv.orders[0]['trdSym'],SYM)
     def test_kotak_balance_caps_size(self):

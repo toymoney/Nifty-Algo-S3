@@ -118,19 +118,19 @@ class Live:
 def make(k=None, t=None):
     api, gh, clock = Api(), GitHub(), Clock(t or at(9, 20, 10))
     bot, k = Bot(api), k or FakeKotak()
-    with patch.dict(os.environ, {'UC_LONG_LIVE': 'YES', 'UC_LONG_LEVERAGE': '5'}):
+    with patch.dict(os.environ, {'UC_LONG_LIVE': 'YES', 'UC_LONG_LEVERAGE': '3', 'UC_LONG_FUND': '100000'}):
         u = UcLong(bot, Live(k), clock=clock, http=gh)
     return u, api, gh, clock, bot, k
 
 
 class Entry(unittest.TestCase):
-    def test_s1_alert_before_925_buys_5x_mis_with_sl_at_kotak(self):
+    def test_s1_alert_buys_1_lakh_3x_mis_with_sl_at_kotak(self):
         u, api, gh, clock, bot, k = make()
         gh.set(s1_state())
         u.step()
         r = u.d['rows'][0]
         self.assertEqual((r['status'], r['product']), ('OPEN', 'MIS'))
-        self.assertEqual(r['qty'], int(100000*5*.97//101.0))           # all free cash x5 at the 1% limit
+        self.assertEqual(r['qty'], int(100000*3*.97//101.0))           # UC fund Rs 1 lakh x3 at the 1% limit
         buy = k.book[0]
         self.assertEqual((buy['trnsTp'], buy['prc'], buy['kind']), ('B', 101.0, 'L'))
         sl = k.book[1]
@@ -195,6 +195,36 @@ class Entry(unittest.TestCase):
         u.step()
         self.assertEqual(k.book, [])
         self.assertIn('STOP is on', bot.msgs[-1])
+
+
+class Money(unittest.TestCase):
+    def test_fund_capped_by_kotak_free_cash(self):
+        k = FakeKotak()
+        k.cash = 40000.
+        u, api, gh, clock, bot, k = make(k)
+        gh.set(s1_state())
+        u.step()
+        self.assertEqual(u.d['rows'][0]['qty'], int(40000*3*.97//101.0))
+
+    def test_spare_lent_to_nifty_only_after_window_and_without_uc_trade(self):
+        u, api, gh, clock, bot, k = make(t=at(9, 20))
+        self.assertEqual(u.spare(), 0)                                  # UC window still open
+        clock.t = at(9, 31)
+        self.assertEqual(u.spare(), 100000)                             # no UC today: NIFTY may use it
+        u, api, gh, clock, bot, k = make()
+        gh.set(s1_state())
+        u.step()
+        clock.t = at(11, 0)
+        self.assertEqual(u.spare(), 0)                                  # UC traded today: not lent
+
+    def test_loss_lowers_fund_profit_above_bar_is_reminded(self):
+        u, api, gh, clock, bot, k = make()
+        u.d['rows'] += [dict(day='2026-12-29', status='STOP', net_rs=-5000.), dict(day='2026-12-30', status='TARGET', net_rs=8000.)]
+        self.assertEqual(u.equity(), 100000)                            # -5k then +8k: refilled, 3k above the bar
+        self.assertEqual(u.ledger()[1], {'2026-12-30': 3000.0})
+        clock.t = at(15, 32)
+        u.step()
+        self.assertIn('UC BUY - WITHDRAW PROFIT: Rs 3,000', bot.msgs[-1])
 
 
 class Exit(unittest.TestCase):

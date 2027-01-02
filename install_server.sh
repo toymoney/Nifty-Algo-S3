@@ -116,8 +116,10 @@ if ! grep -q '^UC_LONG_ENABLED=' "$CONF"; then
 UC_LONG_ENABLED='true'
 # YES = real Kotak orders. Anything else = DRY RUN (no orders, Telegram reports only)
 UC_LONG_LIVE='YES'
-# MIS margin multiple on ALL free cash at Kotak; if Kotak refuses, the same buy again as CNC with the free cash only
-UC_LONG_LEVERAGE='5'
+# its own fund (bar for withdrawals, same rule as NIFTY); lent to NIFTY after 09:30 on a day without a UC trade
+UC_LONG_FUND='100000'
+# MIS margin multiple on the fund; if Kotak refuses, the same buy again as CNC with the fund only
+UC_LONG_LEVERAGE='3'
 # target +5%, stop-loss -3% (an SL order rests at Kotak), pay at most 1% above the alert price
 UC_LONG_TARGET='0.05'
 UC_LONG_STOP='0.03'
@@ -130,6 +132,9 @@ C
 fi
 # 2 Jan 2027: owner moved the UC buy cutoff from 09:25 to 09:28 (changes only the old default, never a custom value)
 sed -i "s/^UC_LONG_CUTOFF='09:25'$/UC_LONG_CUTOFF='09:28'/" "$CONF"
+# 2 Jan 2027: owner split the money: UC Rs 1 lakh at 3x (was all free cash at 5x)
+sed -i "s/^UC_LONG_LEVERAGE='5'$/UC_LONG_LEVERAGE='3'/" "$CONF"
+grep -q '^UC_LONG_FUND=' "$CONF" || sed -i "s/^UC_LONG_LEVERAGE=/UC_LONG_FUND='100000'\nUC_LONG_LEVERAGE=/" "$CONF"
 chown -R niftybot:niftybot "$DATA"; chmod 700 "$DATA" "$DATA/secrets"
 
 cat > /etc/systemd/system/nifty-bot.service <<'S'
